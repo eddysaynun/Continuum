@@ -17,6 +17,7 @@ trap 'rm -rf "$stage"' EXIT
 plutil -lint "$daemon_source" "$source_bundle/Contents/Info.plist" >/dev/null
 /bin/launchctl bootout system "$daemon_target" 2>/dev/null || true
 /usr/bin/pkill -f '^/Applications/Continuum.app/Contents/MacOS/Continuum$' 2>/dev/null || true
+/usr/bin/pkill -f "^$source_bundle/Contents/MacOS/Continuum$" 2>/dev/null || true
 /usr/bin/pmset -a disablesleep 0
 
 /bin/rm -rf "$stage"
@@ -32,5 +33,6 @@ plutil -lint "$daemon_source" "$source_bundle/Contents/Info.plist" >/dev/null
 /usr/bin/install -o root -g wheel -m 600 "$requirement" "$state_dir/client.requirement"
 /usr/bin/install -o root -g wheel -m 644 "$daemon_source" "$daemon_target"
 /usr/bin/codesign --verify --deep --strict /Applications/Continuum.app
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$source_bundle" 2>/dev/null || true
 /bin/launchctl bootstrap system "$daemon_target"
 echo "Installed Continuum. SleepDisabled was restored to 0 before startup."

@@ -4,6 +4,8 @@ import Foundation
 
 @MainActor
 final class AppModel: ObservableObject {
+    static let shared = AppModel()
+
     @Published var snapshot = RuntimeSnapshot()
     @Published var errorMessage: String?
     @Published var launchAtLogin = LoginItemManager.isEnabled
@@ -53,18 +55,18 @@ final class AppModel: ObservableObject {
         guard let data = try? JSONEncoder().encode(request),
               let proxy = connection?.remoteObjectProxyWithErrorHandler({ [weak self] error in
                   Task { @MainActor in
-                      self?.errorMessage = "Helper unavailable: \(error.localizedDescription)"
+                      self?.errorMessage = "保护服务不可用。请重新安装 Continuum 后再试。"
                       self?.markDisconnected()
                   }
               }) as? ContinuumHelperProtocol else {
-            errorMessage = "Helper is not installed. Run make install."
+            errorMessage = "保护服务未安装，请运行 make install。"
             markDisconnected()
             return
         }
 
         proxy.perform(data) { [weak self] responseData in
             guard let response = try? JSONDecoder().decode(HelperResponse.self, from: responseData) else {
-                Task { @MainActor in self?.errorMessage = "The helper returned an invalid response." }
+                Task { @MainActor in self?.errorMessage = "保护服务返回了无效响应。" }
                 return
             }
             Task { @MainActor in
