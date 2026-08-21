@@ -1,0 +1,24 @@
+.PHONY: build test probe install uninstall clean
+
+build:
+	./scripts/build-app.sh
+
+test:
+	swift run ContinuumSelfTest
+
+probe:
+	swift run ContinuumHelper --probe-sensors >/dev/null
+	swift run ContinuumHelper --probe-power
+	swift run ContinuumHelper --probe-sleep
+
+install: build
+	sudo ./scripts/install-root.sh
+	open /Applications/Continuum.app
+
+uninstall:
+	./scripts/uninstall-user.sh
+	sudo ./scripts/uninstall-root.sh
+
+clean:
+	swift package clean
+	rm -rf build
