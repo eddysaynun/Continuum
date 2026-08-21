@@ -1,7 +1,28 @@
+# Build products
 .build/
 build/
+DerivedData/
+
+# SwiftPM and Xcode user state
+.swiftpm/
+xcuserdata/
 *.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# macOS and local logs
 .DS_Store
+.AppleDouble
+.LSOverride
+*.log
+
+# Local planning artifacts
 task_plan.md
 findings.md
 progress.md

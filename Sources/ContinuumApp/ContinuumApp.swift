@@ -6,16 +6,17 @@ struct ContinuumApplication: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
+        WindowGroup("Continuum", id: "details") {
+            DetailWindow(model: model)
+                .frame(minWidth: 720, minHeight: 520)
+        }
+        .defaultSize(width: 760, height: 560)
+        .windowResizability(.contentMinSize)
+
         MenuBarExtra("Continuum", systemImage: "infinity") {
             MenuPopover(model: model)
         }
         .menuBarExtraStyle(.window)
-
-        Window("Continuum", id: "details") {
-            DetailWindow(model: model)
-                .frame(minWidth: 720, minHeight: 520)
-        }
-        .windowResizability(.contentMinSize)
     }
 }
 

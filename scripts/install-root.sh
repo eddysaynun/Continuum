@@ -16,6 +16,7 @@ trap 'rm -rf "$stage"' EXIT
 [[ -d $source_bundle && -s $requirement ]] || { echo "Run make build first." >&2; exit 1; }
 plutil -lint "$daemon_source" "$source_bundle/Contents/Info.plist" >/dev/null
 /bin/launchctl bootout system "$daemon_target" 2>/dev/null || true
+/usr/bin/pkill -f '^/Applications/Continuum.app/Contents/MacOS/Continuum$' 2>/dev/null || true
 /usr/bin/pmset -a disablesleep 0
 
 /bin/rm -rf "$stage"
