@@ -1,5 +1,7 @@
 # Continuum
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 Continuum is a native macOS menu bar utility that keeps a MacBook running after the lid closes, while restoring normal sleep before low battery or excessive heat becomes dangerous.
 
 It is designed as a safer replacement for leaving this command enabled indefinitely:
