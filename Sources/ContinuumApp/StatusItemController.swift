@@ -6,12 +6,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var detailsWindow: NSWindow?
+    private var isOpeningPopover = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureStatusItem()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !isOpeningPopover, !popover.isShown else { return false }
         showDetails()
         return true
     }
@@ -47,12 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            isOpeningPopover = true
             let appearance = NSApplication.shared.effectiveAppearance
             popover.appearance = appearance
             popover.contentViewController?.view.appearance = appearance
             NSApplication.shared.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
+            isOpeningPopover = false
         }
     }
 
