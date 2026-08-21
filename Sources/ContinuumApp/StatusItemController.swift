@@ -5,12 +5,10 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
+    private var detailsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureStatusItem()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            self?.configureWindowCloseButton()
-        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -39,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let content = MenuPopover(model: .shared) { [weak self] in self?.showDetails() }
         popover.behavior = .transient
         popover.animates = true
-        popover.contentSize = NSSize(width: 400, height: 540)
+        popover.contentSize = NSSize(width: 400, height: 455)
         popover.contentViewController = NSHostingController(rootView: content)
         statusItem = item
     }
@@ -52,30 +50,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let appearance = NSApplication.shared.effectiveAppearance
             popover.appearance = appearance
             popover.contentViewController?.view.appearance = appearance
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             NSApplication.shared.activate(ignoringOtherApps: true)
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
         }
     }
 
     private func showDetails() {
         popover.performClose(nil)
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        mainWindow?.makeKeyAndOrderFront(nil)
-    }
-
-    private var mainWindow: NSWindow? {
-        NSApplication.shared.windows.first {
-            $0.title == "Continuum" && $0 != popover.contentViewController?.view.window
+        if detailsWindow == nil {
+            let controller = NSHostingController(rootView: DetailWindow(model: .shared))
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 790, height: 390),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "Continuum"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.contentMinSize = NSSize(width: 740, height: 360)
+            window.contentViewController = controller
+            window.isReleasedWhenClosed = false
+            window.center()
+            detailsWindow = window
         }
-    }
-
-    private func configureWindowCloseButton() {
-        guard let button = mainWindow?.standardWindowButton(.closeButton) else { return }
-        button.target = self
-        button.action = #selector(hideDetails)
-    }
-
-    @objc private func hideDetails() {
-        mainWindow?.orderOut(nil)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        detailsWindow?.makeKeyAndOrderFront(nil)
     }
 }

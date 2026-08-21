@@ -5,15 +5,9 @@ import SwiftUI
 @main
 struct ContinuumApplication: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var model = AppModel.shared
 
     var body: some Scene {
-        Window("Continuum", id: "details") {
-            DetailWindow(model: model)
-                .frame(minWidth: 820, minHeight: 570)
-        }
-        .defaultSize(width: 860, height: 620)
-        .windowResizability(.contentMinSize)
+        Settings { EmptyView() }
     }
 }
 
@@ -23,15 +17,7 @@ struct MenuPopover: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            IdentityHeader(snapshot: model.snapshot) {
-                Button(action: showDetails) {
-                    Image(systemName: "slider.horizontal.3")
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.roundedRectangle(radius: 9))
-                .controlSize(.regular)
-                .accessibilityLabel("打开设置")
-            }
+            IdentityHeader(snapshot: model.snapshot) { EmptyView() }
 
             StatusBanners(model: model)
 
@@ -62,32 +48,15 @@ struct MenuPopover: View {
                 }
             }
 
-            HStack(alignment: .top, spacing: 10) {
-                ThermaCard {
-                    Label("风扇", systemImage: "fan")
-                        .font(.system(.body, weight: .medium))
-                    HStack {
-                        Text("当前转速").foregroundStyle(.secondary)
-                        Spacer()
-                        Text(fanDetailText)
-                            .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
-                    }
-                    Text("由 macOS 自动管理")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                ThermaCard {
+            ThermaCard {
+                HStack {
                     Label("温度保护", systemImage: "shield.checkered")
                         .font(.system(.body, weight: .medium))
-                    HStack {
-                        Text("自动休眠").foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(Int(model.snapshot.thermalLimit))°C")
-                            .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
-                    }
-                    ThermalSlider(model: model)
+                    Spacer()
+                    Text("\(Int(model.snapshot.thermalLimit))°C")
+                        .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
                 }
+                ThermalSlider(model: model)
             }
 
             Button { showDetails() } label: {
@@ -126,10 +95,6 @@ struct MenuPopover: View {
         model.snapshot.fanRPM.map { "\($0) RPM" } ?? "—"
     }
 
-    private var fanDetailText: String {
-        model.snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "不可用"
-    }
-
     private var powerText: String {
         guard let onACPower = model.snapshot.onACPower else { return "—" }
         return onACPower ? "已连接" : "电池"
@@ -137,7 +102,7 @@ struct MenuPopover: View {
 
 }
 
-private struct DetailWindow: View {
+struct DetailWindow: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
@@ -150,17 +115,13 @@ private struct DetailWindow: View {
                 StatusBanners(model: model)
 
                 HStack(alignment: .top, spacing: 12) {
-                    VStack(spacing: 12) {
-                        FanControlCard(snapshot: model.snapshot)
-                        ThermalProtectionCard(model: model)
-                    }
-                    .frame(maxWidth: .infinity)
+                    HardwareStatusCard(snapshot: model.snapshot)
+                    LidModeCard(model: model)
+                }
 
-                    VStack(spacing: 12) {
-                        LidModeCard(model: model)
-                        RuntimePolicyCard(snapshot: model.snapshot)
-                    }
-                    .frame(width: 300)
+                HStack(alignment: .top, spacing: 12) {
+                    ThermalProtectionCard(model: model)
+                    RuntimePolicyCard(snapshot: model.snapshot)
                 }
             }
             .padding(18)
@@ -298,22 +259,53 @@ private struct ThermalSlider: View {
     }
 }
 
-private struct FanControlCard: View {
+private struct HardwareStatusCard: View {
     let snapshot: RuntimeSnapshot
 
     var body: some View {
         ThermaCard {
-            HStack(alignment: .top, spacing: 12) {
-                ComponentTitle(
-                    title: "风扇状态",
-                    subtitle: "由 macOS 自动管理",
+            ComponentTitle(title: "实时状态", subtitle: "关键硬件只读监测", icon: "waveform.path.ecg")
+            HStack(spacing: 8) {
+                CompactMetric(
+                    title: "风扇",
+                    value: snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "不可用",
                     icon: "fan"
                 )
-                Spacer()
-                Text(snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "不可用")
-                    .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
+                CompactMetric(
+                    title: "温度",
+                    value: snapshot.hottestTemperature.map { String(format: "%.0f°C", $0) } ?? "—",
+                    icon: "thermometer.medium"
+                )
+                CompactMetric(title: "电源", value: powerText, icon: "bolt.fill")
             }
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var powerText: String {
+        guard let onACPower = snapshot.onACPower else { return "—" }
+        if onACPower { return "已连接" }
+        return snapshot.batteryPercent.map { "\($0)%" } ?? "电池"
+    }
+}
+
+private struct CompactMetric: View {
+    let title: String
+    let value: String
+    let icon: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: icon)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -341,6 +333,7 @@ private struct ThermalProtectionCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -363,9 +356,12 @@ private struct LidModeCard: View {
                 .disabled(!model.snapshot.helperConnected || model.snapshot.safetyReason != nil)
                 .accessibilityLabel("盒盖模式")
             }
-            OptionRow(title: "外接显示器", icon: "display", value: "checkmark")
-            OptionRow(title: "纯后台任务", icon: "moon.stars", value: "checkmark")
+            HStack(spacing: 8) {
+                OptionRow(title: "外接显示器", icon: "display", value: "checkmark")
+                OptionRow(title: "后台任务", icon: "moon.stars", value: "checkmark")
+            }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -376,11 +372,18 @@ private struct RuntimePolicyCard: View {
         ThermaCard {
             Label("运行策略", systemImage: "gauge.with.dots.needle.50percent")
                 .font(.system(.body, weight: .medium))
-            PolicyRow(title: "接入电源", value: "持续运行")
-            PolicyRow(title: "使用电池", value: "持续运行")
-            PolicyRow(title: "低于 20%", value: "自动休眠")
-            PolicyRow(title: "温度阈值", value: "\(Int(snapshot.thermalLimit))°C")
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow {
+                    PolicyRow(title: "接入电源", value: "持续运行")
+                    PolicyRow(title: "使用电池", value: "持续运行")
+                }
+                GridRow {
+                    PolicyRow(title: "低于 20%", value: "自动休眠")
+                    PolicyRow(title: "温度阈值", value: "\(Int(snapshot.thermalLimit))°C")
+                }
+            }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
