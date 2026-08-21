@@ -131,13 +131,13 @@ The GUI never runs privileged commands. The helper exposes only typed XPC operat
 
 Battery data comes from IOKit power-source APIs. Temperature data comes from the local IOKit HID event system because the tested M5 does not expose the older `powermetrics smc` sampler.
 
-Manual fan control is currently unavailable on the tested M5 MacBook Pro. Continuum keeps macOS automatic fan control instead of writing undocumented hardware values without verified write, readback, and automatic-reset behavior.
+Manual fan control is intentionally unavailable. Continuum reads the current fan speed every three seconds while leaving fan management to macOS; it never writes SMC fan values. The read-only key handling follows the approach used by [Stats](https://github.com/exelban/stats/blob/master/SMC/smc.swift).
 
 ## Development
 
 ```sh
 make test    # run the zero-dependency safety state-machine self-check
-make probe   # read temperature, battery, and SleepDisabled without modifying them
+make probe   # read temperature, battery, SleepDisabled, and current fan RPM
 make build   # create and verify the signed release app bundle
 ```
 

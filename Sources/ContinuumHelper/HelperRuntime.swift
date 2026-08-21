@@ -19,6 +19,7 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
     private var safety: SafetyController
     private var snapshot = RuntimeSnapshot(helperConnected: true)
     private var timer: DispatchSourceTimer?
+    private var fanReader: SMCFanReader?
 
     override init() {
         let stored = (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode(PersistedState.self, from: $0) } ?? PersistedState()
@@ -26,6 +27,7 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
         safety = SafetyController(thermalLimit: stored.thermalLimit, latchedReason: stored.latchedReason)
         super.init()
         queue.sync {
+            fanReader = try? SMCFanReader()
             reconcileAfterStart()
             sampleHardware()
             startTimer()
@@ -138,6 +140,7 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
         snapshot.hottestTemperature = temperatures?.map(\.celsius).max()
         snapshot.batteryPercent = power?.percent
         snapshot.onACPower = power?.onACPower
+        snapshot.fanRPM = try? fanReader?.currentRPM()
 
         let action = safety.ingest(
             SensorSample(

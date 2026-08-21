@@ -67,12 +67,14 @@ struct MenuPopover: View {
                     Label("风扇", systemImage: "fan")
                         .font(.system(.body, weight: .medium))
                     HStack {
-                        Text("智能散热").foregroundStyle(.secondary)
+                        Text("当前转速").foregroundStyle(.secondary)
                         Spacer()
                         Text(fanDetailText)
                             .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
                     }
-                    SegmentedModes(first: "自动", second: "手动", secondEnabled: model.snapshot.fanControlAvailable)
+                    Text("由 macOS 自动管理")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 ThermaCard {
@@ -96,6 +98,16 @@ struct MenuPopover: View {
                 .controlSize(.large)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("打开 Continuum 详情窗口")
+
+            Divider()
+            HStack {
+                Spacer()
+                Button("退出 Continuum", systemImage: "power") {
+                    NSApplication.shared.terminate(nil)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityHint("退出菜单栏程序；保护服务继续执行已启用的安全策略")
+            }
         }
         .padding(16)
         .frame(width: 400)
@@ -111,11 +123,11 @@ struct MenuPopover: View {
     }
 
     private var fanText: String {
-        model.snapshot.fanRPM.map { "\($0)" } ?? "自动"
+        model.snapshot.fanRPM.map { "\($0) RPM" } ?? "—"
     }
 
     private var fanDetailText: String {
-        model.snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "系统自动"
+        model.snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "不可用"
     }
 
     private var powerText: String {
@@ -201,7 +213,7 @@ private struct IdentityHeader<Trailing: View>: View {
         if snapshot.keepAwakeEnabled {
             guard detailed else { return "保护已启用" }
             let temperature = snapshot.hottestTemperature.map { String(format: "%.0f°C", $0) } ?? "—"
-            let fan = snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "系统自动"
+            let fan = snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "风扇不可用"
             return "保护中 · \(temperature) · \(fan)"
         }
         return "已就绪"
@@ -271,31 +283,6 @@ private struct ComponentTitle: View {
     }
 }
 
-private struct SegmentedModes: View {
-    let first: String
-    let second: String
-    let secondEnabled: Bool
-
-    var body: some View {
-        HStack(spacing: 3) {
-            Text(first)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-                .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
-            Text(second)
-                .foregroundStyle(secondEnabled ? .primary : .tertiary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
-        }
-        .font(.callout)
-        .padding(3)
-        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(secondEnabled ? "风扇模式，自动" : "风扇模式，自动；手动模式不可用")
-    }
-}
-
 private struct ThermalSlider: View {
     @ObservedObject var model: AppModel
     @State private var pendingLimit = 85.0
@@ -318,64 +305,15 @@ private struct FanControlCard: View {
         ThermaCard {
             HStack(alignment: .top, spacing: 12) {
                 ComponentTitle(
-                    title: "智能风扇",
-                    subtitle: "随温度调整，系统硬件保护始终优先",
+                    title: "风扇状态",
+                    subtitle: "由 macOS 自动管理",
                     icon: "fan"
                 )
                 Spacer()
-                Text(snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "系统自动")
+                Text(snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "不可用")
                     .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
             }
-            FanCurve()
-                .frame(height: 118)
-            SegmentedModes(first: "自动曲线", second: "固定转速", secondEnabled: snapshot.fanControlAvailable)
-            if !snapshot.fanControlAvailable {
-                Text("此 Mac 未通过手动风扇安全验证")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
         }
-    }
-}
-
-private struct FanCurve: View {
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            ZStack {
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: height * 0.80))
-                    path.addLine(to: CGPoint(x: width, y: height * 0.80))
-                    path.move(to: CGPoint(x: 0, y: height * 0.46))
-                    path.addLine(to: CGPoint(x: width, y: height * 0.46))
-                }
-                .stroke(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1)
-
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: height * 0.80))
-                    path.addCurve(
-                        to: CGPoint(x: width * 0.52, y: height * 0.57),
-                        control1: CGPoint(x: width * 0.22, y: height * 0.78),
-                        control2: CGPoint(x: width * 0.38, y: height * 0.68)
-                    )
-                    path.addCurve(
-                        to: CGPoint(x: width, y: height * 0.14),
-                        control1: CGPoint(x: width * 0.72, y: height * 0.43),
-                        control2: CGPoint(x: width * 0.86, y: height * 0.22)
-                    )
-                }
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-
-                Circle()
-                    .fill(Color.accentColor)
-                    .overlay(Circle().stroke(Color(nsColor: .controlBackgroundColor), lineWidth: 3))
-                    .frame(width: 11, height: 11)
-                    .position(x: width * 0.52, y: height * 0.57)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("温度升高时风扇转速平滑增加")
     }
 }
 
@@ -395,7 +333,7 @@ private struct ThermalProtectionCard: View {
                     .font(.system(.callout, design: .rounded, weight: .medium).monospacedDigit())
             }
             ThermalSlider(model: model)
-            Label("保护优先于手动转速", systemImage: "checkmark.circle.fill")
+            Label("保护优先于防休眠策略", systemImage: "checkmark.circle.fill")
                 .font(.callout)
                 .foregroundStyle(Color.accentColor)
                 .padding(.horizontal, 11)

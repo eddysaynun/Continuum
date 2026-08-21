@@ -38,7 +38,7 @@ Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在盒盖
 | 传感器故障 | 关键数据连续缺失 15 秒后恢复休眠 |
 | 安全恢复 | 锁存安全事件，确认后才能重新启用 |
 | 重启策略 | 未明确开启时不恢复 Keep Awake |
-| 风扇控制 | 未通过安全能力验证时保持 macOS 自动控制 |
+| 风扇控制 | 保持 macOS 自动控制，不写入未公开的硬件参数 |
 
 Continuum 只恢复 `SleepDisabled=0`，不会调用 `pmset sleepnow`，因此不会让正在打开使用的 Mac 突然休眠。
 
@@ -131,13 +131,13 @@ GUI 不直接执行特权命令。helper 只开放固定类型的 XPC 操作，�
 
 电池数据来自 IOKit 电源 API。测试的 M5 不提供旧版 `powermetrics smc` sampler，因此温度数据来自本机 IOKit HID 事件系统。
 
-当前测试的 M5 MacBook Pro 暂不支持手动风扇控制。在写入、回读和自动复位行为完成验证前，Continuum 会保持 macOS 自动风扇控制，不会冒险写入未公开的硬件参数。
+Continuum 不提供手动风扇控制。应用每 3 秒只读获取当前风扇转速，风扇始终交由 macOS 管理，不写入任何 SMC 风扇参数。只读键解析沿用 [Stats](https://github.com/exelban/stats/blob/master/SMC/smc.swift) 已验证的方式。
 
 ## 开发
 
 ```sh
 make test    # 运行无第三方依赖的安全状态机自检
-make probe   # 只读获取温度、电池和 SleepDisabled 状态
+make probe   # 只读获取温度、电池、SleepDisabled 和当前风扇转速
 make build   # 创建并验证带签名的 Release 应用包
 ```
 

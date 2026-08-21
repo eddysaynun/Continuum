@@ -34,6 +34,16 @@ if CommandLine.arguments.contains("--probe-sleep") {
     }
 }
 
+if CommandLine.arguments.contains("--probe-fans") {
+    do {
+        print(try SMCFanReader().currentRPM())
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+        exit(1)
+    }
+}
+
 let listenerDelegate = HelperListener()
 let listener = NSXPCListener(machServiceName: "com.edward.continuum.helper")
 listener.delegate = listenerDelegate

@@ -27,7 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.autosaveName = "Continuum"
         item.isVisible = true
         guard let button = item.button else { return }
-        button.image = NSImage(systemSymbolName: "infinity.circle.fill", accessibilityDescription: "Continuum")
+        let symbol = NSImage(systemSymbolName: "infinity.circle.fill", accessibilityDescription: "Continuum")
+        button.image = symbol?.withSymbolConfiguration(.init(pointSize: 19, weight: .semibold))
         button.image?.isTemplate = true
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
@@ -38,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let content = MenuPopover(model: .shared) { [weak self] in self?.showDetails() }
         popover.behavior = .transient
         popover.animates = true
-        popover.contentSize = NSSize(width: 400, height: 500)
+        popover.contentSize = NSSize(width: 400, height: 540)
         popover.contentViewController = NSHostingController(rootView: content)
         statusItem = item
     }

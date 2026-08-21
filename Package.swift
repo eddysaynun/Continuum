@@ -15,7 +15,11 @@ let package = Package(
             linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreFoundation")]
         ),
         .target(name: "ContinuumCore", dependencies: ["CHIDSensors"]),
-        .executableTarget(name: "ContinuumHelper", dependencies: ["ContinuumCore"]),
+        .executableTarget(
+            name: "ContinuumHelper",
+            dependencies: ["ContinuumCore"],
+            linkerSettings: [.linkedFramework("IOKit")]
+        ),
         .executableTarget(name: "ContinuumApp", dependencies: ["ContinuumCore"]),
         .executableTarget(name: "ContinuumSelfTest", dependencies: ["ContinuumCore"])
     ],

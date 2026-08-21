@@ -10,6 +10,7 @@ probe:
 	swift run ContinuumHelper --probe-sensors >/dev/null
 	swift run ContinuumHelper --probe-power
 	swift run ContinuumHelper --probe-sleep
+	swift run ContinuumHelper --probe-fans
 
 install: build
 	sudo ./scripts/install-root.sh
