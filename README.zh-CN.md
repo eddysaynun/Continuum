@@ -12,7 +12,7 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
 </p>
 
-Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在盒盖后继续运行。它用明确的开关、持续监控和故障安全恢复，替代长期启用 `pmset disablesleep` 的高风险做法。
+Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在盒盖后继续运行，并提供明确的开关、持续监控和故障安全恢复。
 
 > [!IMPORTANT]
 > 盒盖运行会增加耗电和发热。Continuum 能降低风险，但无法替代硬件限制或 macOS 固件保护。请保持 Mac 通风，并谨慎使用此功能。
@@ -40,7 +40,7 @@ Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在盒盖
 | 重启策略 | 未明确开启时不恢复 Keep Awake |
 | 风扇控制 | 保持 macOS 自动控制，不写入未公开的硬件参数 |
 
-Continuum 只恢复 `SleepDisabled=0`，不会调用 `pmset sleepnow`，因此不会让正在打开使用的 Mac 突然休眠。
+触发安全恢复时，Continuum 会让 macOS 回到正常休眠行为，不会强制正在使用的 Mac 立即休眠。
 
 ## 菜单栏常驻
 
@@ -82,14 +82,7 @@ open build/Continuum.app
 make install
 ```
 
-安装流程会：
-
-1. 创建 Release 应用包并使用本地 ad-hoc 签名；
-2. 请求管理员权限；
-3. 替换旧版本前恢复 `SleepDisabled=0`；
-4. 安装由 root 所有的应用、helper、状态目录和 LaunchDaemon；
-5. 校验 plist、所有权、文件权限和代码签名；
-6. 启动 helper，并为当前用户打开 Continuum。
+安装程序会构建并校验应用、请求管理员权限、安装必要的后台组件，并为当前用户打开 Continuum。
 
 应用安装在 `/Applications/Continuum.app`。从源码构建不需要 Apple Developer 账号。
 
@@ -108,24 +101,18 @@ make install
 make uninstall
 ```
 
-卸载会停止 LaunchDaemon、恢复 `SleepDisabled=0`，并删除应用、helper、系统状态和当前用户的登录启动项。
-
-如果操作意外中断，导致盒盖休眠仍被禁用，可手动恢复：
-
-```sh
-sudo pmset -a disablesleep 0
-```
+卸载会恢复系统的正常休眠行为，并删除 Continuum、后台组件、系统状态和当前用户的登录启动项。
 
 ## 架构
 
 | 组件 | 职责 | 权限 |
 | --- | --- | --- |
 | `Continuum.app` | 菜单栏界面、详情窗口和用户设置 | 当前用户 |
-| `ContinuumHelper` | 传感器监控、安全状态和经过验证的 `pmset` 修改 | root LaunchDaemon |
+| `ContinuumHelper` | 传感器监控与故障安全系统控制 | 特权后台服务 |
 | `ContinuumCore` | 共享数据模型和安全状态机 | 共享代码 |
 | `CHIDSensors` | 本地 IOKit 温度与电源读取 | 进程内原生桥接 |
 
-GUI 不直接执行特权命令。helper 只开放固定类型的 XPC 操作，并且仅接受安装时记录了代码要求、由 root 所有的 Continuum 可执行文件。系统命令使用固定可执行文件路径和参数数组，不拼接 Shell 命令字符串。
+特权操作与 GUI 隔离，并通过范围受限且经过身份校验的接口执行。Continuum 不提供通用命令执行能力。
 
 ## 硬件与风扇支持
 
@@ -137,7 +124,7 @@ Continuum 不提供手动风扇控制。应用每 3 秒只读获取当前风扇�
 
 ```sh
 make test    # 运行无第三方依赖的安全状态机自检
-make probe   # 只读获取温度、电池、SleepDisabled 和当前风扇转速
+make probe   # 只读获取温度、电池、休眠状态和当前风扇转速
 make build   # 创建并验证带签名的 Release 应用包
 ```
 

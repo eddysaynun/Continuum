@@ -12,7 +12,7 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-Continuum is an open-source native macOS menu bar application for keeping a MacBook running after its lid is closed. It replaces an indefinitely enabled `pmset disablesleep` setting with explicit control, continuous monitoring, and fail-safe recovery.
+Continuum is an open-source native macOS menu bar application for keeping a MacBook running after its lid is closed, with explicit control, continuous monitoring, and fail-safe recovery.
 
 > [!IMPORTANT]
 > Closed-lid operation can increase power consumption and heat. Continuum reduces risk but cannot override hardware limits or macOS firmware protection. Keep the Mac ventilated and use this feature deliberately.
@@ -40,7 +40,7 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 | Reboot policy | Do not restore Keep Awake unless explicitly enabled |
 | Fan control | Keep macOS automatic control unless a safe hardware capability is verified |
 
-Continuum restores `SleepDisabled=0`; it does not call `pmset sleepnow`. An open Mac is therefore not forced to sleep unexpectedly.
+Safety recovery returns macOS to its normal sleep behavior without forcing an actively used Mac to sleep immediately.
 
 ## Menu bar operation
 
@@ -82,14 +82,7 @@ The locally built app can be opened for interface inspection, but system control
 make install
 ```
 
-The installer:
-
-1. creates a release app bundle and applies an ad-hoc local signature;
-2. requests administrator privileges;
-3. restores `SleepDisabled=0` before replacing an existing installation;
-4. installs the root-owned app, helper, state directory, and LaunchDaemon;
-5. validates property lists, ownership, file modes, and signatures;
-6. starts the helper and opens Continuum for the current user.
+The installer builds and validates the application, requests administrator privileges, installs the required background components, and opens Continuum for the current user.
 
 The installed application is located at `/Applications/Continuum.app`. No Apple Developer account is required for a source build.
 
@@ -108,24 +101,18 @@ make install
 make uninstall
 ```
 
-Removal stops the LaunchDaemon, restores `SleepDisabled=0`, and removes the application, helper, system state, and current user's login item.
-
-If an interrupted operation leaves closed-lid sleep disabled, recover manually:
-
-```sh
-sudo pmset -a disablesleep 0
-```
+Removal restores normal system sleep behavior and removes Continuum, its background components, system state, and the current user's login item.
 
 ## Architecture
 
 | Component | Responsibility | Privilege |
 | --- | --- | --- |
 | `Continuum.app` | Menu bar UI, details window, user settings | Current user |
-| `ContinuumHelper` | Sensor monitoring, safety state, verified `pmset` changes | root LaunchDaemon |
+| `ContinuumHelper` | Sensor monitoring and fail-safe system control | Privileged background service |
 | `ContinuumCore` | Shared models and safety state machine | Shared library code |
 | `CHIDSensors` | Local IOKit temperature and power readings | In-process native bridge |
 
-The GUI never runs privileged commands. The helper exposes only typed XPC operations and accepts the root-owned installed Continuum executable whose code requirement was recorded during installation. System commands use fixed executable paths and argument arrays; no shell command string is constructed.
+Privileged operations are isolated from the GUI behind a narrow, authenticated interface. Continuum does not expose generic command execution.
 
 ## Hardware and fan support
 
@@ -137,7 +124,7 @@ Manual fan control is intentionally unavailable. Continuum reads the current fan
 
 ```sh
 make test    # run the zero-dependency safety state-machine self-check
-make probe   # read temperature, battery, SleepDisabled, and current fan RPM
+make probe   # read temperature, battery, sleep status, and current fan RPM
 make build   # create and verify the signed release app bundle
 ```
 
