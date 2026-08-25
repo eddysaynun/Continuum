@@ -14,6 +14,7 @@ probe:
 
 install: build
 	sudo ./scripts/install-root.sh
+	./scripts/cleanup-build-app.sh
 	open /Applications/Continuum.app
 
 update:
