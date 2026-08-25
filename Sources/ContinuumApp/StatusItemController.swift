@@ -2,13 +2,14 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var detailsWindow: NSWindow?
     private var isOpeningPopover = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApplication.shared.setActivationPolicy(.accessory)
         configureStatusItem()
     }
 
@@ -20,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === detailsWindow else { return }
+        NSApplication.shared.setActivationPolicy(.accessory)
     }
 
     private func configureStatusItem() {
@@ -76,9 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.contentMinSize = NSSize(width: 740, height: 360)
             window.contentViewController = controller
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             detailsWindow = window
         }
+        NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
         detailsWindow?.makeKeyAndOrderFront(nil)
     }
