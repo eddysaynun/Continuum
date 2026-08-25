@@ -1,4 +1,4 @@
-.PHONY: build test probe install uninstall clean
+.PHONY: build test probe install update uninstall clean
 
 build:
 	./scripts/build-app.sh
@@ -15,6 +15,9 @@ probe:
 install: build
 	sudo ./scripts/install-root.sh
 	open /Applications/Continuum.app
+
+update:
+	./scripts/update.sh
 
 uninstall:
 	./scripts/uninstall-user.sh

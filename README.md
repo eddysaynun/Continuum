@@ -88,12 +88,13 @@ The installed application is located at `/Applications/Continuum.app`. No Apple 
 
 ## Update
 
-Pull the latest source and run the installer again:
+From a clean clone, update the current branch and reinstall with one command:
 
 ```sh
-git pull --ff-only
-make install
+make update
 ```
+
+The command stops if the working tree contains local changes and only accepts a fast-forward update.
 
 ## Uninstall and recovery
 

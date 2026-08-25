@@ -88,12 +88,13 @@ make install
 
 ## 更新
 
-拉取最新源码后重新安装：
+在干净的源码仓库中，可用一条命令更新当前分支并重新安装：
 
 ```sh
-git pull --ff-only
-make install
+make update
 ```
+
+如果工作区存在本地改动，命令会停止；代码更新仅允许 fast-forward。
 
 ## 卸载与恢复
 
