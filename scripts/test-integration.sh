@@ -22,7 +22,7 @@ swiftc -target "$(uname -m)-apple-macosx15.0" -swift-version 6 -warnings-as-erro
   -F "$frameworks" -Xlinker -rpath -Xlinker "$frameworks" \
   "${core_objects[@]}" \
   Sources/ContinuumApp/{AppModel,HelperChannel,Localization,LoginItemManager,MenuBarStatus,QuitOptions,SessionControls,UpdateController}.swift \
-  Sources/ContinuumApp/{ContinuumApp,Diagnostics,EventHistory,EventNotifications,HardwareHistory,HardwareTrends,MetricStrip}.swift \
+  Sources/ContinuumApp/{ContinuumApp,Diagnostics,EventHistory,EventNotifications,HardwareHistory,HardwareTrends,MetricStrip,StatusItemController}.swift \
   Sources/ContinuumHelper/{HelperRuntime,ProtectionEngine,SessionTimer,SMCFanReader,SystemControl}.swift \
   Tests/Integration/*.swift -o "$work/Checks"
 codesign --force --sign - "$work/Checks"

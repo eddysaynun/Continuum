@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     private var statusUpdates: AnyCancellable?
     private var wakeEvents: AnyCancellable?
     private var detailsWindow: NSWindow?
+    private static let mouseDown: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+    private var clickMonitors: [Any] = []
     private var isOpeningPopover = false
     private var settingsVisible = false
 
@@ -65,6 +67,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
 
     func popoverWillShow(_ notification: Notification) {
         AppModel.shared.setVisible(.popover, true)
+        guard clickMonitors.isEmpty else { return }
+        // A status item can open while a different app still owns activation.
+        // A local monitor sees only Continuum clicks, a global one only other apps.
+        monitorLocalClicks(for: popover, anchor: statusItem?.button?.window)
+        let global = NSEvent.addGlobalMonitorForEvents(matching: Self.mouseDown) { [weak popover] _ in
+            popover?.performClose(nil)
+        }
+        if let global { clickMonitors.append(global) }
+    }
+
+    func monitorLocalClicks(for popover: NSPopover, anchor: NSWindow?) {
+        let local = NSEvent.addLocalMonitorForEvents(matching: Self.mouseDown) { [weak popover, weak anchor] event in
+            if let panel = popover?.contentViewController?.view.window,
+               Self.isOutside(event, panel: panel, anchor: anchor) {
+                popover?.performClose(nil)
+            }
+            return event
+        }
+        if let local { clickMonitors.append(local) }
+    }
+
+    static func isOutside(_ event: NSEvent, panel: NSWindow, anchor: NSWindow?) -> Bool {
+        guard let target = event.window else {
+            let point = event.locationInWindow
+            return !panel.frame.contains(point) && anchor?.frame.contains(point) != true
+        }
+        // Let the status button handle its own mouse-up. Closing it on mouse-down
+        // would toggle it open again. Keep pickers and confirmation sheets usable.
+        if target === anchor || target.level == .popUpMenu { return false }
+        var window: NSWindow? = target
+        while let current = window {
+            if current === panel { return false }
+            window = current.sheetParent ?? current.parent
+        }
+        return true
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        if popover.isShown { popover.performClose(nil) }
+    }
+
+    func popoverWillClose(_ notification: Notification) {
+        for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
+        clickMonitors.removeAll()
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -102,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             }
         popover.delegate = self
         popover.behavior = .transient
-        popover.animates = true
+        popover.animates = false
         let controller = NSHostingController(rootView: content)
         controller.sizingOptions = [.preferredContentSize]
         popover.contentViewController = controller

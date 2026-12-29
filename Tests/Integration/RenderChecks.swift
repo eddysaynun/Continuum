@@ -55,6 +55,7 @@ extension IntegrationChecks {
         NSApplication.shared.setActivationPolicy(.prohibited)
         checkLocalizedUI(english: CommandLine.arguments.contains("(en)"))
         checkNativeMenu()
+        checkPopoverDismissal()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let channel = TestChannel()
         let suite = "com.edward.continuum.preview.\(UUID().uuidString)"
