@@ -30,5 +30,5 @@ let package = Package(
         ),
         .executableTarget(name: "ContinuumSelfTest", dependencies: ["ContinuumCore"])
     ],
-    swiftLanguageModes: [.v5]
+    swiftLanguageModes: [.v6]
 )

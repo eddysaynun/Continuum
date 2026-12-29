@@ -9,7 +9,7 @@ struct ContinuumSettings: View {
         Form {
             Section("常规") {
                 StartupOptions(model: model)
-                Picker("菜单栏显示", selection: Binding(get: { model.menuDisplay }, set: model.setMenuDisplay)) {
+                Picker("菜单栏显示", selection: Binding(get: { model.menuDisplay }, set: { model.setMenuDisplay($0) })) {
                     ForEach(MenuBarDisplay.allCases, id: \.self) { display in
                         Text(display.title).tag(display)
                     }
@@ -43,10 +43,10 @@ private struct StartupOptions: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        Toggle("登录时启动", isOn: Binding(get: { model.launchAtLogin }, set: model.setLaunchAtLogin))
+        Toggle("登录时启动", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
         Toggle("重启后恢复不限时任务", isOn: Binding(
             get: { model.snapshot.restoreAfterReboot },
-            set: model.setRestoreAfterReboot
+            set: { model.setRestoreAfterReboot($0) }
         ))
         .disabled(!model.canConfigure)
     }
@@ -64,7 +64,7 @@ private struct UpdateOptions: View {
         }
         Toggle("自动更新", isOn: Binding(
             get: { updates.automaticUpdates },
-            set: updates.setAutomaticUpdates
+            set: { updates.setAutomaticUpdates($0) }
         ))
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
@@ -469,7 +469,7 @@ private struct LidModeCard: View {
                     Text(message).font(.callout).foregroundStyle(.orange)
                 }
                 Toggle("合盖模式", isOn: Binding(
-                    get: { model.snapshot.keepAwakeEnabled }, set: model.setKeepAwake
+                    get: { model.snapshot.keepAwakeEnabled }, set: { model.setKeepAwake($0) }
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -506,7 +506,7 @@ private struct LidModeCard: View {
                             Text("仅接电时运行")
                             Spacer()
                             Toggle("仅接电时运行", isOn: Binding(
-                                get: { policy.requiresAC }, set: model.setRequiresAC
+                                get: { policy.requiresAC }, set: { model.setRequiresAC($0) }
                             ))
                             .labelsHidden().toggleStyle(.switch).controlSize(.small)
                         }
@@ -520,7 +520,7 @@ private struct LidModeCard: View {
                             Text("重启后恢复")
                             Spacer()
                             Toggle("重启后恢复", isOn: Binding(
-                                get: { model.snapshot.restoreAfterReboot }, set: model.setRestoreAfterReboot
+                                get: { model.snapshot.restoreAfterReboot }, set: { model.setRestoreAfterReboot($0) }
                             ))
                             .labelsHidden().toggleStyle(.switch).controlSize(.small)
                             .disabled(!model.canConfigure)

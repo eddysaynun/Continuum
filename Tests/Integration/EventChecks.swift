@@ -7,12 +7,12 @@ import Foundation
     var requests = 0
     var received = [EventAlert]()
 
-    func authorize(_ completion: @escaping (Bool) -> Void) {
+    func authorize(_ completion: @escaping @MainActor @Sendable (Bool) -> Void) {
         requests += 1
         completion(allow)
     }
 
-    func post(_ alert: EventAlert, completion: @escaping (Bool) -> Void) {
+    func post(_ alert: EventAlert, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
         received.append(alert)
         completion(postSucceeds)
     }

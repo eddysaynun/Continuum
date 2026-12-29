@@ -1,10 +1,12 @@
 import ContinuumCore
 import Foundation
 
+typealias HelperReply = @MainActor @Sendable (HelperResponse?) -> Void
+
 @MainActor
 protocol HelperChannel: AnyObject {
     var disconnected: (() -> Void)? { get set }
-    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping (HelperResponse?) -> Void)
+    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping HelperReply)
     func invalidate()
 }
 
@@ -25,7 +27,7 @@ final class XPCChannel: HelperChannel {
         connection.activate()
     }
 
-    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping (HelperResponse?) -> Void) {
+    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping HelperReply) {
         let data: Data
         do {
             let encoder = JSONEncoder()

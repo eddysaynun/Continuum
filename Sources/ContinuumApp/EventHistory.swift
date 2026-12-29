@@ -6,7 +6,7 @@ struct NotificationOptions: View {
 
     var body: some View {
         Toggle("自动结束或触发保护时通知", isOn: Binding(
-            get: { notices.enabled }, set: notices.setEnabled
+            get: { notices.enabled }, set: { notices.setEnabled($0) }
         ))
         .disabled(notices.requesting)
         if let problem = notices.problem {

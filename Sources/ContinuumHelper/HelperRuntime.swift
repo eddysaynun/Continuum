@@ -1,7 +1,9 @@
 import ContinuumCore
 import Foundation
 
-final class HelperRuntime: NSObject, ContinuumHelperProtocol {
+/// NSXPC may call this object from multiple queues. All mutation of the timer
+/// and protection engine is confined to the same private serial queue.
+final class HelperRuntime: NSObject, ContinuumHelperProtocol, @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.edward.continuum.runtime")
     private let engine: ProtectionEngine
     private var timer: DispatchSourceTimer?
@@ -13,10 +15,11 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
     init(io: ProtectionIO) {
         engine = ProtectionEngine(io: io)
         super.init()
-        updateMonitoring()
+        queue.sync { updateMonitoring() }
     }
 
     private func updateMonitoring() {
+        dispatchPrecondition(condition: .onQueue(queue))
         guard engine.needsMonitoring else {
             timer?.cancel()
             timer = nil
@@ -34,7 +37,7 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
         timer.resume()
     }
 
-    func perform(_ request: Data, withReply reply: @escaping (Data) -> Void) {
+    func perform(_ request: Data, withReply reply: @escaping @Sendable (Data) -> Void) {
         queue.async { [self] in
             let response: HelperResponse
             let decoder = JSONDecoder()

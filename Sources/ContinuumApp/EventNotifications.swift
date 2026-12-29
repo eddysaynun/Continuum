@@ -49,8 +49,8 @@ struct EventAlert: Equatable {
 }
 
 @MainActor protocol NotificationDelivery {
-    func authorize(_ completion: @escaping (Bool) -> Void)
-    func post(_ alert: EventAlert, completion: @escaping (Bool) -> Void)
+    func authorize(_ completion: @escaping @MainActor @Sendable (Bool) -> Void)
+    func post(_ alert: EventAlert, completion: @escaping @MainActor @Sendable (Bool) -> Void)
 }
 
 private final class MacNotificationDelivery: NSObject, NotificationDelivery, UNUserNotificationCenterDelegate {
@@ -60,14 +60,14 @@ private final class MacNotificationDelivery: NSObject, NotificationDelivery, UNU
         return center
     }
 
-    func authorize(_ completion: @escaping (Bool) -> Void) {
+    func authorize(_ completion: @escaping @MainActor @Sendable (Bool) -> Void) {
         guard Bundle.main.bundleIdentifier != nil else { completion(false); return }
         center.requestAuthorization(options: [.alert]) { allowed, error in
             Task { @MainActor in completion(allowed && error == nil) }
         }
     }
 
-    func post(_ alert: EventAlert, completion: @escaping (Bool) -> Void) {
+    func post(_ alert: EventAlert, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
         guard Bundle.main.bundleIdentifier != nil else { completion(false); return }
         let content = UNMutableNotificationContent()
         content.title = alert.title

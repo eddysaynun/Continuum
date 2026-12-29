@@ -26,6 +26,7 @@ final class AppModel: ObservableObject {
         self?.snapshot.mayPreventSleep ?? true
     }
 
+    private var polling: AnyCancellable?
     private let defaults: UserDefaults
     private let loginItems: LoginItemManager
     let notices: EventNotifications
@@ -47,14 +48,9 @@ final class AppModel: ObservableObject {
         self.makeChannel = makeChannel
         guard monitor else { return }
         refresh()
-        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] timer in
-            Task { @MainActor in
-                guard let self else { timer.invalidate(); return }
-                self.refresh()
-            }
-        }
-        timer.tolerance = 0.4
-        RunLoop.main.add(timer, forMode: .common)
+        polling = Timer.publish(every: 3, tolerance: 0.4, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in self?.refresh() }
     }
 
     var canConfigure: Bool { snapshot.helperConnected && !commandPending }
@@ -97,6 +93,13 @@ final class AppModel: ObservableObject {
         } else {
             send(.snapshot, at: now)
         }
+    }
+
+    func refreshAfterWake() {
+        history.interrupt()
+        // Discard a pre-sleep poll without dropping a command or replaying it.
+        if !commandPending { requestedAt = nil }
+        refresh()
     }
 
     func reconnect() {

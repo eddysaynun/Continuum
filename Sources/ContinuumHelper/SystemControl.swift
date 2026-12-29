@@ -90,7 +90,8 @@ enum BootSession {
         var length = bytes.count
         guard sysctlbyname("kern.bootsessionuuid", &bytes, &length, nil, 0) == 0,
               length > 0, length <= bytes.count, bytes[length - 1] == 0,
-              let uuid = UUID(uuidString: String(cString: bytes)) else { return "unknown" }
+              let value = String(bytes: bytes.prefix(length - 1).map(UInt8.init(bitPattern:)), encoding: .utf8),
+              let uuid = UUID(uuidString: value) else { return "unknown" }
         return uuid.uuidString
     }
 }

@@ -10,6 +10,7 @@ struct IntegrationChecks {
         }
         try checkLoginItem()
         checkClient()
+        checkWake()
         checkDiagnostics()
         try checkProtection()
         checkInterruptedStarts()
@@ -42,6 +43,33 @@ struct IntegrationChecks {
         try manager.setEnabled(false)
         try manager.setEnabled(false)
         precondition(!manager.isEnabled)
+    }
+
+    @MainActor static func checkWake() {
+        let channel = TestChannel()
+        let model = AppModel(monitor: false) { channel }
+        var sample = RuntimeSnapshot(batteryPercent: 80, hottestTemperature: 40, helperConnected: true)
+        sample.sampledAt = Date()
+        model.refresh()
+        channel.reply(sample)
+        let stale = sample
+        model.refresh()
+        model.refreshAfterWake()
+        precondition(channel.requests == [.snapshot, .snapshot, .snapshot])
+        sample.hottestTemperature = 65
+        sample.sampledAt = sample.sampledAt?.addingTimeInterval(6)
+        channel.reply(sample)
+        channel.reply(stale, at: 1)
+        precondition(model.snapshot == sample && !model.connectionFailed)
+        let trend = model.history.trend(for: .temperature, range: .quarterHour)
+        precondition(trend?.points.map(\.segment) == [1, 2])
+        model.setKeepAwake(true)
+        model.refreshAfterWake()
+        precondition(channel.requests.count == 4 && model.commandPending)
+        sample.keepAwakeEnabled = true
+        channel.reply(sample)
+        precondition(model.snapshot.keepAwakeEnabled && model.canConfigure)
+        print("Wake refresh, stale poll and in-flight command checks passed")
     }
 
     @MainActor static func checkClient() {
@@ -110,9 +138,9 @@ final class TestChannel: HelperChannel {
     var disconnected: (() -> Void)?
     private(set) var invalidated = false
     private(set) var requests: [HelperRequest] = []
-    private var replies: [(HelperResponse?) -> Void] = []
+    private var replies: [HelperReply] = []
 
-    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping (HelperResponse?) -> Void) {
+    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping HelperReply) {
         requests.append(request)
         replies.append(reply)
     }

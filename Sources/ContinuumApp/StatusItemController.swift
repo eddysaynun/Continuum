@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var statusUpdates: AnyCancellable?
+    private var wakeEvents: AnyCancellable?
     private var detailsWindow: NSWindow?
     private var isOpeningPopover = false
     private var settingsVisible = false
@@ -21,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         configureStatusItem()
+        wakeEvents = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main)
+            .sink { _ in AppModel.shared.refreshAfterWake() }
         if LoginItemManager.isLoginLaunch {
             NSApp.setActivationPolicy(.accessory)
         } else {

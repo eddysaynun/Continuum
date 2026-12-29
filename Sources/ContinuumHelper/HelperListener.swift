@@ -22,8 +22,8 @@ final class HelperListener: NSObject, NSXPCListenerDelegate {
     private func clientIsRootOwned(_ pid: pid_t) -> Bool {
         var buffer = [CChar](repeating: 0, count: 4096)
         guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return false }
-        let path = String(cString: buffer)
-        guard path == clientPath,
+        let pathBytes = buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:))
+        guard let path = String(bytes: pathBytes, encoding: .utf8), path == clientPath,
               let attributes = try? FileManager.default.attributesOfItem(atPath: path),
               (attributes[FileAttributeKey.ownerAccountID] as? NSNumber)?.uint32Value == 0,
               let permissions = (attributes[FileAttributeKey.posixPermissions] as? NSNumber)?.uint16Value else {

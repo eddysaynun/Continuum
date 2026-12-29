@@ -177,5 +177,5 @@ public struct HelperResponse: Codable, Equatable, Sendable {
 }
 
 @objc public protocol ContinuumHelperProtocol {
-    func perform(_ request: Data, withReply reply: @escaping (Data) -> Void)
+    func perform(_ request: Data, withReply reply: @escaping @Sendable (Data) -> Void)
 }
