@@ -438,6 +438,10 @@ private struct StartupMenu: View {
                 )
             )
             Divider()
+            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+               let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
+                Link("查看更新（当前 \(version)）", destination: releases)
+            }
             Button("退出 Continuum") { NSApplication.shared.terminate(nil) }
         } label: {
             Image(systemName: "ellipsis")

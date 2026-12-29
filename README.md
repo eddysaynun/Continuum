@@ -51,58 +51,53 @@ Continuum is designed to remain available from the macOS menu bar:
 - **Quit** removes the menu bar item, but the privileged helper continues enforcing an already-active safety policy.
 - **Restore Keep Awake after reboot** controls system behavior independently from launch at login and is disabled by default.
 
-## Requirements
+## Install
 
-- macOS 15 or later
-- Apple Silicon MacBook; M5 is the current hardware validation target
-- Apple Command Line Tools
+Continuum runs on Apple Silicon MacBooks with macOS 15 or later. Hardware testing primarily uses an M5. Installation requires administrator approval to install `/Applications/Continuum.app` and register the system service that monitors power and temperature and manages sleep.
 
-Install the command-line tools once if necessary:
+**Only source installation is available today.** Until a notarized DMG appears on [GitHub Releases](https://github.com/eddysaynun/Continuum/releases), use the source instructions below.
+
+### Install from source
+
+Install Apple Command Line Tools if needed. Wait for installation to finish before continuing.
 
 ```sh
 xcode-select --install
 ```
 
-## Quick start
-
-After cloning the repository:
-
 ```sh
+git clone https://github.com/eddysaynun/Continuum.git
 cd Continuum
 make test
-make build
-open build/Continuum.app
-```
-
-The locally built app can be opened for interface inspection, but system control requires the privileged helper installed by `make install`.
-
-## Install
-
-```sh
 make install
 ```
 
-The installer builds and validates the application, requests administrator privileges, installs the required background components, and opens Continuum for the current user.
+Enter your administrator password when prompted. Continuum opens in the menu bar. Keep the clone for updates and removal. Running `make build` alone lets you preview the interface without installing the helper.
 
-The installed application is located at `/Applications/Continuum.app`. No Apple Developer account is required for a source build.
+### Install from a DMG once available
 
-## Update
+1. Download `Continuum-<version>-arm64.dmg` and its matching `.dmg.sha256` file from the official release assets. No developer tools are required.
+2. In the download directory, run `shasum -a 256 -c Continuum-<version>-arm64.dmg.sha256`, replacing `<version>` with the actual version. Check for `OK`.
+3. Open the DMG, double-click the `.pkg`, and authorize the macOS Installer. Keep the lid open throughout installation.
+4. Open Continuum from Applications. Check for “已就绪” (Ready) and valid temperature and power readings in the menu bar before enabling Keep Awake.
 
-From a clean clone, update the current branch and reinstall with one command:
+> [!WARNING]
+> A checksum only checks that your download matches the published file. Stop if verification fails or macOS reports an unidentified developer, malware, or a damaged package. Verify the source and signature. Leave Gatekeeper enabled. Files ending in `-local.dmg` are unnotarized local test builds. [Apple safety guidance](https://support.apple.com/en-us/102445)
 
-```sh
-make update
-```
+## Update the app and helper
 
-The command stops if the working tree contains local changes and only accepts a fast-forward update.
+Choose **打开详情 → … → 查看更新** in the menu bar. The menu shows the installed version and opens GitHub Releases in your browser. To receive notifications, select **Watch → Custom → Releases** on the [repository page](https://github.com/eddysaynun/Continuum). Neither the app nor the helper checks for or installs updates in the background.
+
+Keep the lid open, turn off Keep Awake, and finish tasks that require uninterrupted operation. Updating restores normal sleep. **Skip uninstallation** to preserve your settings.
+
+- **Source installs** — Run `make update` in a clean clone. It fast-forwards the current branch, runs the self-check, reinstalls both components, and opens the app.
+- **DMG installs** — Follow the DMG steps above with the newer package. The installer closes the old app and updates both components in place, preserving the thermal limit, reboot policy, and login item. Replacing the app alone can break helper authentication.
+
+Confirm the service is ready before enabling Keep Awake again. If an update fails or the service stays disconnected, keep the lid open and rerun the trusted full installer or `make install` from source. See [recovery instructions](SECURITY.md#operational-recovery) if normal sleep does not return.
 
 ## Uninstall and recovery
 
-```sh
-make uninstall
-```
-
-Removal restores normal system sleep behavior and removes Continuum, its background components, system state, and the current user's login item.
+Run `make uninstall` from the source directory. If necessary, clone the repository and enter the directory first. Removal restores normal sleep and deletes the app, helper, system state, and current user's login item. Moving the app to the Trash leaves the helper installed.
 
 ## Architecture
 
@@ -127,9 +122,16 @@ Manual fan control is intentionally unavailable. Continuum reads the current fan
 make test    # run the zero-dependency safety state-machine self-check
 make probe   # read temperature, battery, sleep status, and current fan RPM
 make build   # create and verify the signed release app bundle
+make dmg     # create a local test DMG and SHA-256 checksum in build/
 ```
 
 Automated build and test targets do not change the live sleep or fan state. Do not run the helper executable directly without a probe flag; launchd owns its installed lifecycle.
+
+### macOS installer
+
+Run `make dmg` on Apple Silicon. The `*-local.dmg` is for local testing only. Its installer lacks a Developer ID signature and Apple notarization, so macOS may block it. Keep these test builds off GitHub Releases.
+
+For a distribution build, configure the Developer ID Application and Developer ID Installer certificates and private keys in Keychain, along with a `notarytool` credentials profile. Export the full certificate names as `APP_SIGN_IDENTITY` and `INSTALLER_SIGN_IDENTITY`, and the profile name as `NOTARY_PROFILE`. Run `make release-dmg` to sign the PKG and DMG, submit both to Apple for notarization, staple the tickets, and check Gatekeeper acceptance. This command does not publish to GitHub.
 
 ## Project status
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Continuum</title>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <volume-check>
+    <allowed-os-versions><os-version min="15.0"/></allowed-os-versions>
+  </volume-check>
+  <choices-outline><line choice="continuum"/></choices-outline>
+  <choice id="continuum" visible="false">
+    <pkg-ref id="com.edward.continuum.pkg"/>
+  </choice>
+  <pkg-ref id="com.edward.continuum.pkg">ContinuumCore.pkg</pkg-ref>
+</installer-gui-script>

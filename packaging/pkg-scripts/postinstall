@@ -1,0 +1,20 @@
+#!/bin/zsh -f
+set -euo pipefail
+
+[[ $3 == / ]] || exit 1
+app=/Applications/Continuum.app
+helper=/Library/PrivilegedHelperTools/com.edward.continuum.helper
+daemon=/Library/LaunchDaemons/com.edward.continuum.helper.plist
+state_dir="/Library/Application Support/Continuum"
+requirement="$state_dir/client.requirement"
+
+/usr/sbin/chown root:wheel "$state_dir" "$requirement" "$helper" "$daemon"
+/bin/chmod 700 "$state_dir"
+/bin/chmod 600 "$requirement"
+/bin/chmod 755 "$helper"
+/bin/chmod 644 "$daemon"
+/usr/bin/plutil -lint "$daemon" "$app/Contents/Info.plist" >/dev/null
+/usr/bin/codesign --verify --deep --strict -R="$(/bin/cat "$requirement")" "$app"
+/usr/bin/cmp "$helper" "$app/Contents/Library/PrivilegedHelperTools/com.edward.continuum.helper"
+/bin/launchctl bootstrap system "$daemon"
+/bin/launchctl print system/com.edward.continuum.helper >/dev/null

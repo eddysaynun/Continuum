@@ -59,7 +59,7 @@ final class AppModel: ObservableObject {
                       self?.markDisconnected()
                   }
               }) as? ContinuumHelperProtocol else {
-            errorMessage = "保护服务未安装，请运行 make install。"
+            errorMessage = "保护服务未安装，请重新安装 Continuum。"
             markDisconnected()
             return
         }

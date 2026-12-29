@@ -10,4 +10,5 @@ current_branch=$(git branch --show-current)
 [[ -n "$current_branch" ]] || { echo "Cannot update from a detached HEAD." >&2; exit 1; }
 
 git pull --ff-only origin "$current_branch"
+make test
 make install

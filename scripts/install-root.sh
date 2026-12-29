@@ -15,24 +15,21 @@ trap 'rm -rf "$stage"' EXIT
 
 [[ -d $source_bundle && -s $requirement ]] || { echo "Run make build first." >&2; exit 1; }
 plutil -lint "$daemon_source" "$source_bundle/Contents/Info.plist" >/dev/null
-/bin/launchctl bootout system "$daemon_target" 2>/dev/null || true
-/usr/bin/pkill -f '^/Applications/Continuum.app/Contents/MacOS/Continuum$' 2>/dev/null || true
-/usr/bin/pkill -f "^$source_bundle/Contents/MacOS/Continuum$" 2>/dev/null || true
-/usr/bin/pmset -a disablesleep 0
-
 /bin/rm -rf "$stage"
 /usr/bin/ditto "$source_bundle" "$stage"
 /usr/sbin/chown -R root:wheel "$stage"
 /bin/chmod -R go-w "$stage"
-/usr/bin/codesign --verify --deep --strict "$stage"
+/usr/bin/codesign --verify --deep --strict -R="$(/bin/cat "$requirement")" "$stage"
+/usr/bin/pkill -f "^$source_bundle/Contents/MacOS/Continuum$" 2>/dev/null || true
+# Reuse the package upgrade checks with the running system as target volume.
+"$project_dir/packaging/pkg-scripts/preinstall" "" / /
 /bin/rm -rf /Applications/Continuum.app
 /bin/mv "$stage" /Applications/Continuum.app
 /usr/bin/install -d -o root -g wheel -m 755 /Library/PrivilegedHelperTools
-/usr/bin/install -o root -g wheel -m 755 "$source_bundle/Contents/Library/PrivilegedHelperTools/com.edward.continuum.helper" "$helper_target"
+/usr/bin/install -o root -g wheel -m 755 "/Applications/Continuum.app/Contents/Library/PrivilegedHelperTools/com.edward.continuum.helper" "$helper_target"
 /usr/bin/install -d -o root -g wheel -m 700 "$state_dir"
 /usr/bin/install -o root -g wheel -m 600 "$requirement" "$state_dir/client.requirement"
 /usr/bin/install -o root -g wheel -m 644 "$daemon_source" "$daemon_target"
-/usr/bin/codesign --verify --deep --strict /Applications/Continuum.app
+"$project_dir/packaging/pkg-scripts/postinstall" "" / /
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$source_bundle" 2>/dev/null || true
-/bin/launchctl bootstrap system "$daemon_target"
 echo "Installed Continuum. SleepDisabled was restored to 0 before startup."

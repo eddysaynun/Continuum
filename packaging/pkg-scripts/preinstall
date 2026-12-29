@@ -1,0 +1,13 @@
+#!/bin/zsh -f
+set -euo pipefail
+
+# Only the running system can be configured via launchctl and pmset.
+[[ $3 == / ]] || exit 1
+/usr/bin/pkill -f '^/Applications/Continuum.app/Contents/MacOS/Continuum$' 2>/dev/null || true
+
+# Keep the existing helper available if normal sleep cannot be restored.
+/usr/bin/pmset -a disablesleep 0
+/usr/bin/pmset -g | /usr/bin/awk '$1 == "SleepDisabled" && $2 == "0" { restored = 1 } END { exit !restored }'
+if /bin/launchctl print system/com.edward.continuum.helper >/dev/null 2>&1; then
+  /bin/launchctl bootout system/com.edward.continuum.helper
+fi

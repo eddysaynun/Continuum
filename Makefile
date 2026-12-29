@@ -1,7 +1,13 @@
-.PHONY: build test probe install update uninstall clean
+.PHONY: build test probe install update uninstall clean dmg release-dmg
 
 build:
 	./scripts/build-app.sh
+
+dmg: test
+	./scripts/build-dmg.sh
+
+release-dmg: test
+	./scripts/build-dmg.sh --notarize
 
 test:
 	swift run ContinuumSelfTest

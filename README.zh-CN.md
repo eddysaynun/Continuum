@@ -26,7 +26,7 @@ Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在盒盖
 - 支持登录时启动，并提供独立且默认关闭的重启恢复策略。
 - 使用受限且经过身份校验的 XPC 边界，不提供通用 Shell 或任意命令执行。
 - 完全本地运行，不包含遥测、账号、云服务或网络访问。
-- 仅需 Apple Command Line Tools，无需安装完整 Xcode。
+- 从源码构建仅需 Apple 命令行工具，无需安装完整 Xcode。
 
 ## 默认安全策略
 
@@ -51,58 +51,53 @@ Continuum 可长期保留在 macOS 顶部菜单栏：
 - 点击 **Quit** 会关闭菜单栏入口，但特权 helper 仍会继续执行已经生效的安全策略。
 - **Restore Keep Awake after reboot** 独立控制系统重启后的行为，默认关闭。
 
-## 系统要求
+## 安装
 
-- macOS 15 或更高版本
-- Apple Silicon MacBook；当前主要验证机型为 M5
-- Apple Command Line Tools
+适用于运行 macOS 15 或更高版本的 Apple Silicon MacBook，主要在 M5 上验证。安装需要管理员权限，用于将应用放到 `/Applications/Continuum.app`，并注册负责电量、温度和休眠保护的系统后台服务。
 
-如未安装命令行工具，请执行：
+**目前仅提供源码安装，尚未发布公证版 DMG。** [GitHub Releases](https://github.com/eddysaynun/Continuum/releases) 中没有正式安装包时，请按下面的源码步骤安装。
+
+### 从源码安装
+
+先安装 Apple 命令行工具（已安装可跳过），安装完成后再运行下一组命令。
 
 ```sh
 xcode-select --install
 ```
 
-## 快速开始
-
-Clone 仓库后执行：
-
 ```sh
+git clone https://github.com/eddysaynun/Continuum.git
 cd Continuum
 make test
-make build
-open build/Continuum.app
-```
-
-本地构建的应用可以用于查看界面，但系统控制能力需要通过 `make install` 安装特权 helper。
-
-## 安装
-
-```sh
 make install
 ```
 
-安装程序会构建并校验应用、请求管理员权限、安装必要的后台组件，并为当前用户打开 Continuum。
+按提示输入管理员密码。安装完成后，Continuum 会在菜单栏启动。请保留源码目录，以便后续更新或卸载。仅运行 `make build` 生成的应用可预览界面，无法独立安装后台服务。
 
-应用安装在 `/Applications/Continuum.app`。从源码构建不需要 Apple Developer 账号。
+### 从 DMG 安装（正式包发布后）
 
-## 更新
+1. 在官方 Release 的 **Assets** 中下载同一版本的 `Continuum-<版本>-arm64.dmg` 和对应的 `.dmg.sha256` 文件。无需安装开发工具。
+2. 在下载目录运行 `shasum -a 256 -c Continuum-<版本>-arm64.dmg.sha256`，将 `<版本>` 换为实际版本号。确认输出为 `OK`。
+3. 打开 DMG，双击其中的 `.pkg`，按 macOS 安装器提示授权。安装期间保持屏幕打开。
+4. 从“应用程序”打开 Continuum。确认菜单栏显示“已就绪”且温度、电源读数正常，再按需开启盒盖模式。
 
-在干净的源码仓库中，可用一条命令更新当前分支并重新安装：
+> [!WARNING]
+> 校验和只能检查文件是否与发布文件一致。遇到校验失败、无法验证开发者、恶意软件或文件损坏提示时，请停止安装，重新核对来源和签名。请勿关闭 Gatekeeper。以 `-local.dmg` 结尾的文件未经 Apple 公证，仅用于本地测试。[Apple 安全说明](https://support.apple.com/zh-cn/102445)
 
-```sh
-make update
-```
+## 更新应用和后台服务
 
-如果工作区存在本地改动，命令会停止；代码更新仅允许 fast-forward。
+在菜单栏选择 **打开详情 → … → 查看更新**。菜单显示当前版本，点击后由浏览器打开 GitHub Releases。也可以在[仓库首页](https://github.com/eddysaynun/Continuum)选择 **Watch → Custom → Releases** 订阅通知。应用和后台服务不会在后台联网检查或安装更新。
+
+更新前请保持屏幕打开，关闭盒盖模式，等待依赖持续运行的任务完成。更新会恢复系统正常休眠。**无需先卸载**，卸载会删除设置。
+
+- **源码安装**：在干净的源码目录运行 `make update`。它只允许当前分支快进更新，通过自检后重新安装并打开应用。
+- **DMG 安装**：按上面的步骤运行新版完整 PKG。安装器会关闭旧应用，同时替换应用和后台服务，保留温度阈值、重启策略及登录启动设置。单独替换应用可能导致服务拒绝连接。
+
+更新完成后确认服务已就绪，再按需重新开启盒盖模式。若中途失败或提示“保护服务未连接”，请保持屏幕打开，用可信的完整安装包重新安装或在源码目录运行 `make install`。如休眠未恢复，请参阅[恢复步骤](SECURITY.md#operational-recovery)。
 
 ## 卸载与恢复
 
-```sh
-make uninstall
-```
-
-卸载会恢复系统的正常休眠行为，并删除 Continuum、后台组件、系统状态和当前用户的登录启动项。
+在源码目录运行 `make uninstall`。没有本地源码时，请先按上面的步骤克隆仓库并进入目录。卸载会恢复正常休眠，删除应用、后台服务、系统状态和当前用户的登录启动项。仅将应用移到废纸篓会留下后台服务。
 
 ## 架构
 
@@ -127,9 +122,16 @@ Continuum 不提供手动风扇控制。应用每 3 秒只读获取当前风扇�
 make test    # 运行无第三方依赖的安全状态机自检
 make probe   # 只读获取温度、电池、休眠状态和当前风扇转速
 make build   # 创建并验证带签名的 Release 应用包
+make dmg     # 在 build/ 下生成本地测试用 DMG 和 SHA-256 校验文件
 ```
 
 自动构建和测试不会修改当前系统的休眠或风扇状态。除只读探测参数外，请勿直接运行 helper 可执行文件；安装后由 launchd 管理其生命周期。
+
+### macOS 安装包
+
+在 Apple Silicon Mac 上运行 `make dmg`。生成的 `*-local.dmg` 仅供本地测试，安装包未经 Developer ID 签名和 Apple 公证，macOS 可能阻止安装。请勿将本地测试包上传到 GitHub Releases。
+
+正式构建前，在钥匙串中配置 Developer ID Application 和 Developer ID Installer 证书及私钥，以及 `notarytool` 的凭据配置。将两个证书的完整名称和凭据配置名分别设为环境变量 `APP_SIGN_IDENTITY`、`INSTALLER_SIGN_IDENTITY` 和 `NOTARY_PROFILE`。运行 `make release-dmg` 会签名并将 PKG 和 DMG 提交给 Apple 公证，附加公证票据并执行 Gatekeeper 检查。此命令不会发布到 GitHub。
 
 ## 项目状态
 
