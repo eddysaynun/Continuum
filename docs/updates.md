@@ -34,6 +34,8 @@
 
 GitHub Release 的正文取自 `docs/releases/<版本号>.md`，Sparkle 使用其中的纯文本变更说明。若只需修改当前正式版的说明，将修改推送到 `main` 后，在 Release 流水线勾选 `notes_only` 并保持 `sparkle` 开启。流程会验证已有签名、版本和公开 PKG，更新 Release 正文并重新签署清单。标签、构建号和附件保持不变。
 
+只改 README、文档或流水线的单次提交在 GitHub 托管的 Intel Mac 上执行完整 CI，并额外编译和检查 arm64 应用及后台服务。说明同步也使用 Intel Mac。应用代码变更、合并请求和正式安装包构建使用 Apple Silicon。
+
 云端签名使用仓库的 Actions Secret `SPARKLE_PRIVATE_KEY`，内容为 Sparkle 导出格式的单行 Base64 私钥。仅选中 Sparkle 的签名步骤读取它，由标准输入传给签名工具。维护者应限制工作流和主分支的写权限。保留本机钥匙串和独立的加密备份。
 
 Release 先等待同一提交在 `main` 上的 push CI 通过。检查失败、取消、超时或找不到对应运行时，发布停止。确认主分支仍指向该提交后，GitHub 托管的 Mac 才开始打包和签名。若运行器不足，等资源恢复后重试失败的 CI，再重跑 Release。只有 GitHub Actions 负责生成公开发布包，本机可用 `make test-updates` 验证隔离测试包。

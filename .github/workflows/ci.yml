@@ -5,8 +5,36 @@ on:
   pull_request:
 
 jobs:
+  host:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      label: ${{ steps.select.outputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: select
+        name: Reserve Apple Silicon for application changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          label=macos-26
+          # Use Intel only for a single push of documentation or workflow edits.
+          # New branches, multi-commit pushes, PRs and unknown diffs stay on arm64.
+          if [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && "$BEFORE" == "$(git rev-parse -q --verify HEAD^)" ]] &&
+            git diff --quiet "$BEFORE" HEAD -- . ':(exclude)README*.md' ':(exclude)docs/*.md' \
+              ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/release.yml'; then
+            label=macos-26-intel
+          fi
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+
   build:
-    runs-on: macos-26
+    needs: host
+    runs-on: ${{ needs.host.outputs.label }}
     steps:
       - uses: actions/checkout@v4
       - name: Safety self-check
@@ -17,3 +45,10 @@ jobs:
         run: python3 -B scripts/test_release.py
       - name: Build signed app bundle
         run: make build
+      - name: Check the Apple Silicon binaries on Intel
+        if: runner.arch == 'X64'
+        run: |
+          swift build -c release --arch arm64
+          bin=$(swift build -c release --arch arm64 --show-bin-path)
+          lipo "$bin/Continuum" -verify_arch arm64
+          lipo "$bin/ContinuumHelper" -verify_arch arm64
