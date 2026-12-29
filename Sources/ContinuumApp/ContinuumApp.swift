@@ -280,10 +280,7 @@ struct DetailWindow: View {
     @ViewBuilder private var overview: some View {
         if model.snapshot.helperConnected {
             MetricStrip(model: model) { selection.showTrend($0) }
-            HStack(alignment: .top, spacing: 12) {
-                LidModeCard(model: model, expanded: true)
-                ProtectionCard(model: model)
-            }
+            overviewControls
         } else if model.connectionFailed {
             ContentUnavailableView {
                 Label("保护服务未连接", systemImage: "bolt.slash")
@@ -294,6 +291,14 @@ struct DetailWindow: View {
         } else {
             ProgressView("正在连接保护服务").frame(maxWidth: .infinity, minHeight: 200)
         }
+    }
+
+    var overviewControls: some View {
+        HStack(alignment: .top, spacing: 12) {
+            LidModeCard(model: model, expanded: true)
+            ProtectionCard(model: model)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -327,12 +332,11 @@ private struct IdentityHeader<Trailing: View>: View {
 
 struct Panel<Content: View>: View {
     var inset: CGFloat = 14
-    var minimumHeight: CGFloat = 0
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
-            .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(inset)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 15))
             .overlay {
@@ -434,7 +438,7 @@ private struct ProtectionCard: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        Panel(minimumHeight: 110) {
+        Panel {
             Label("自动恢复休眠", systemImage: "shield.lefthalf.filled")
                 .font(.system(.body, weight: .medium)).frame(height: 24)
             Divider()
@@ -470,7 +474,7 @@ private struct LidModeCard: View {
 
     var body: some View {
         let snapshot = model.snapshot
-        Panel(minimumHeight: expanded ? 110 : 0) {
+        Panel {
             HStack {
                 Label("合盖模式", systemImage: "laptopcomputer")
                     .font(.system(.body, weight: .medium))

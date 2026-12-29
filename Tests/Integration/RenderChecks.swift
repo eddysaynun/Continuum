@@ -111,6 +111,10 @@ extension IntegrationChecks {
             channel.reply(sample)
         }
         emit()
+        // A short window must scroll instead of squeezing the panels beneath their last row.
+        let controls = NSHostingController(rootView: DetailWindow(model: model).overviewControls)
+        let required = controls.sizeThatFits(in: NSSize(width: minimum.width - 36, height: 138))
+        precondition(required.height >= 28 + 4 * 24 + 3 * 12, "Clipped overview controls: \(required)")
         try capture("ready", DetailWindow(model: model), size: mainSize)
         sample.sessionPolicy?.duration = SessionDuration(rawValue: 75)!
         emit()
