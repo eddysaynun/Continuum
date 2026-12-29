@@ -8,10 +8,19 @@ work=$(mktemp -d "$PWD/build/checks.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 frameworks="$PWD/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64"
 objects="$bin/ContinuumSelfTest.product/Objects.LinkFileList"
-grep -E '/(ContinuumCore|CHIDSensors)\.build/' "$objects" > "$work/core.objects"
+# SwiftPM quotes shell-sensitive paths. Decode each entry once and pass it
+# as a single argument. A glob can also pick up obsolete incremental objects.
+core_objects=()
+while IFS= read -r line || [[ -n $line ]]; do
+  object=${(Q)line}
+  case "${object:h:t}" in
+    ContinuumCore.build|CHIDSensors.build) core_objects+=("$object") ;;
+  esac
+done < "$objects"
+(( ${#core_objects[@]} > 0 )) || { echo "Missing core objects in $objects" >&2; exit 1; }
 swiftc -target "$(uname -m)-apple-macosx15.0" -swift-version 6 -warnings-as-errors -parse-as-library -I "$bin/Modules" -I "$bin/CHIDSensors.build" \
   -F "$frameworks" -Xlinker -rpath -Xlinker "$frameworks" \
-  -Xlinker -filelist -Xlinker "$work/core.objects" \
+  "${core_objects[@]}" \
   Sources/ContinuumApp/{AppModel,HelperChannel,LoginItemManager,MenuBarStatus,QuitOptions,SessionControls,UpdateController}.swift \
   Sources/ContinuumApp/{ContinuumApp,Diagnostics,EventHistory,EventNotifications,HardwareHistory,HardwareTrends,MetricStrip}.swift \
   Sources/ContinuumHelper/{HelperRuntime,ProtectionEngine,SessionTimer,SMCFanReader,SystemControl}.swift \
