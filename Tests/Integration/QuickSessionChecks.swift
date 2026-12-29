@@ -117,6 +117,8 @@ extension IntegrationChecks {
         channel.reply(engine.perform(channel.requests.last!).snapshot)
         precondition(model.snapshot.remainingSeconds == 3600)
         select("停止合盖模式", from: active)
+        precondition(channel.requests.last == .extendSession, "old menu stopped a changed session")
+        select("停止合盖模式", from: quickSessionMenu(model: model) {})
         channel.reply(engine.perform(channel.requests.last!).snapshot)
         precondition(!model.snapshot.keepAwakeEnabled && !device.disabled)
         select("打开详情", from: menu)

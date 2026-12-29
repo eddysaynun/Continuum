@@ -367,6 +367,7 @@ private struct ConfirmLimitChange: ViewModifier {
                 .disabled(!model.canConfigure)
             Button("取消", role: .cancel) {}
         }
+        .onChange(of: model.snapshot.controlRevision) { _, _ in change = nil }
     }
 }
 

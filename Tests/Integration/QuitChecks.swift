@@ -83,6 +83,17 @@ extension IntegrationChecks {
         last.reply(idle)
         precondition(installs == 1 && exits == 3 && !model.stoppingToQuit && problems.count == 6)
         precondition(!model.updates.waitingForSleep, "Sparkle did not receive control")
+        model.refresh()
+        active.controlRevision = UUID()
+        last.reply(active)
+        model.requestUserQuit(choose: { _ in
+            model.refresh()
+            active.controlRevision = UUID()
+            last.reply(active)
+            return .stopAndQuit
+        }, terminate: { exits += 1 }, showProblem: { problems.append($0) })
+        precondition(problems.count == 7 && exits == 3 && last.requests.last == .snapshot)
+        precondition(!model.stoppingToQuit && model.snapshot.keepAwakeEnabled)
         print("User-initiated quit, failure and update handoff checks passed")
     }
 }

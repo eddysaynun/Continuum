@@ -97,6 +97,12 @@ func quickSessionMenu(model: AppModel, showDetails: @escaping () -> Void) -> NSM
     let menu = NSMenu()
     menu.autoenablesItems = false
     let snapshot = model.snapshot
+    func action(_ title: String, _ perform: @escaping () -> Void) -> NSMenuItem {
+        SessionMenuItem(title) {
+            guard snapshot.controlRevision == model.snapshot.controlRevision else { return }
+            perform()
+        }
+    }
     let title = model.errorMessage ?? model.startBlocker ?? snapshot.statusText
     let status = snapshot.keepAwakeEnabled && snapshot.helperConnected ? title + " · " + snapshot.timeLabel : title
     menu.addItem(withTitle: status, action: nil, keyEquivalent: "").isEnabled = false
@@ -104,21 +110,21 @@ func quickSessionMenu(model: AppModel, showDetails: @escaping () -> Void) -> NSM
         menu.addItem(SessionMenuItem("重新连接", perform: model.reconnect))
     } else if model.canConfigure {
         if snapshot.sleepRecoveryPending == true {
-            menu.addItem(SessionMenuItem("重试恢复休眠") {
+            menu.addItem(action("重试恢复休眠") {
                 guard model.snapshot.sleepRecoveryPending == true else { return }
                 model.setKeepAwake(false)
             })
         } else if snapshot.keepAwakeEnabled {
             if snapshot.canExtendSession == true {
-                menu.addItem(SessionMenuItem("延长 30 分钟", perform: model.extendSession))
+                menu.addItem(action("延长 30 分钟", model.extendSession))
             }
-            menu.addItem(SessionMenuItem("停止合盖模式") {
+            menu.addItem(action("停止合盖模式") {
                 guard model.snapshot.keepAwakeEnabled else { return }
                 model.setKeepAwake(false)
             })
         } else if model.canStartTimed {
             for choice in SessionDuration.quickChoices {
-                menu.addItem(SessionMenuItem("临时运行 " + choice.title) { model.startTimed(choice) })
+                menu.addItem(action("临时运行 " + choice.title) { model.startTimed(choice) })
             }
         }
     }

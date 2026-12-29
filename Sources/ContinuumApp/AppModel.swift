@@ -193,7 +193,8 @@ final class AppModel: ObservableObject {
         let id = sequence
         requestedAt = now
         if request != .snapshot { commandPending = true }
-        connection?.send(request) { [weak self] response in
+        let revision = request == .snapshot || request == .inspectStatus ? nil : snapshot.controlRevision
+        connection?.send(request, revision: revision) { [weak self] response in
             guard let self, self.sequence == id, self.requestedAt != nil else { return }
             guard let response, response.snapshot.helperConnected else {
                 self.disconnect(.noResponse)

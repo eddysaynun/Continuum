@@ -75,5 +75,48 @@ extension IntegrationChecks {
         wait { reopened.canConfigure }
         precondition(reopened.snapshot.events == [])
         print("Anonymous XPC round-trip and client-free session timeout passed")
+
+        let third = XPCChannel(connection: NSXPCConnection(listenerEndpoint: listener.endpoint))
+        defer { third.invalidate() }
+        let peer = AppModel(monitor: false) { third }
+        peer.refresh()
+        wait { peer.canConfigure }
+        precondition(peer.snapshot.controlRevision != nil &&
+                     peer.snapshot.controlRevision == reopened.snapshot.controlRevision)
+        reopened.setDuration(.hour)
+        wait { reopened.canConfigure }
+        peer.setRequiresAC(false)
+        wait { peer.canConfigure }
+        precondition(peer.errorMessage != nil && peer.snapshot.sessionPolicy == SessionPolicy(duration: .hour, requiresAC: true))
+        precondition(peer.snapshot.controlRevision == reopened.snapshot.controlRevision)
+
+        // Same settings and same visible timer, but a different task. A stale
+        // stop must not affect it even if the second client never saw the gap.
+        peer.startTimed(.halfHour)
+        wait { peer.canConfigure }
+        let firstRun = peer.snapshot.controlRevision
+        reopened.refresh()
+        wait { reopened.snapshot.controlRevision == firstRun }
+        precondition(reopened.canConfigure && reopened.snapshot.keepAwakeEnabled)
+        reopened.setKeepAwake(false)
+        wait { reopened.canConfigure }
+        reopened.startTimed(.halfHour)
+        wait { reopened.canConfigure }
+        precondition(reopened.snapshot.controlRevision != firstRun && reopened.snapshot.remainingSeconds == 1800)
+        peer.setKeepAwake(false)
+        wait { peer.canConfigure }
+        precondition(peer.errorMessage != nil && peer.snapshot.keepAwakeEnabled)
+        precondition(peer.snapshot.controlRevision == reopened.snapshot.controlRevision)
+        peer.extendSession()
+        wait { peer.canConfigure }
+        precondition(peer.snapshot.remainingSeconds == 3600 && peer.errorMessage == nil)
+        reopened.extendSession()
+        wait { reopened.canConfigure }
+        precondition(reopened.errorMessage != nil && reopened.snapshot.remainingSeconds == 3600)
+        reopened.setKeepAwake(false)
+        wait { reopened.canConfigure }
+        precondition(!reopened.snapshot.keepAwakeEnabled && reopened.snapshot.sessionPolicy?.duration == .hour)
+        precondition(reopened.snapshot.sessionPolicy?.requiresAC == true)
+        print("Two-client XPC checks passed for stale policy, stop and extension requests")
     }
 }

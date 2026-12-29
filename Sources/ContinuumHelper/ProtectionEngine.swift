@@ -56,7 +56,10 @@ protocol ProtectionIO: AnyObject {
 /// All access is serialized by HelperRuntime. Only the helper owns protection state.
 final class ProtectionEngine {
     private let io: ProtectionIO
-    private var state: PersistedState
+    private var revision = UUID()
+    private var state: PersistedState {
+        didSet { revision = UUID() }
+    }
     private var safety: SafetyController
     private var reading: HardwareSample
     private var sampledAt: Date
@@ -107,6 +110,7 @@ final class ProtectionEngine {
             helperConnected: true,
             restoreAfterReboot: state.restoreAfterReboot
         )
+        result.controlRevision = revision
         result.sampledAt = sampledAt
         result.batteryReserve = safety.batteryReserve
         result.sleepRecoveryPending = state.sleepRecoveryPending == true
@@ -124,8 +128,11 @@ final class ProtectionEngine {
         return result
     }
 
-    func perform(_ request: HelperRequest) -> HelperResponse {
+    func perform(_ request: HelperRequest, expecting expected: UUID? = nil) -> HelperResponse {
         do {
+            if let expected, expected != revision {
+                throw RuntimeError("任务或设置已变化，请核对后重试。")
+            }
             try handle(request)
             return HelperResponse(snapshot: snapshot)
         } catch {

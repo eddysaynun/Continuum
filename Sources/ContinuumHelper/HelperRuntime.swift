@@ -37,8 +37,11 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
     func perform(_ request: Data, withReply reply: @escaping (Data) -> Void) {
         queue.async { [self] in
             let response: HelperResponse
-            if let command = try? JSONDecoder().decode(HelperRequest.self, from: request) {
+            let decoder = JSONDecoder()
+            if let command = try? decoder.decode(HelperRequest.self, from: request) {
                 response = engine.perform(command)
+            } else if let command = try? decoder.decode(ConditionalRequest.self, from: request) {
+                response = engine.perform(command.request, expecting: command.revision)
             } else {
                 response = HelperResponse(snapshot: engine.snapshot, error: "不支持此操作，请同步更新应用和保护服务。")
             }

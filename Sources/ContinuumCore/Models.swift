@@ -71,6 +71,8 @@ public struct SleepObservation: Codable, Equatable, Sendable {
 }
 
 public struct RuntimeSnapshot: Codable, Equatable, Sendable {
+    /// Changes only when the service or its controlled state changes, never on a sensor poll.
+    public var controlRevision: UUID?
     public var keepAwakeEnabled: Bool
     public var sampledAt: Date?
     public var batteryPercent: Double?
@@ -150,6 +152,18 @@ public enum HelperRequest: Codable, Equatable, Sendable {
     case extendSession
     case clearEvents
     case setFanMode(FanMode, rpm: Int?)
+}
+
+/// Mutations from a matching app carry the revision the user saw. Read-only
+/// polling and legacy clients retain the original HelperRequest encoding.
+public struct ConditionalRequest: Codable, Equatable, Sendable {
+    public let request: HelperRequest
+    public let revision: UUID
+
+    public init(_ request: HelperRequest, revision: UUID) {
+        self.request = request
+        self.revision = revision
+    }
 }
 
 public struct HelperResponse: Codable, Equatable, Sendable {

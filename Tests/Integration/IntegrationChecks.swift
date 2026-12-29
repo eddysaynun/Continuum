@@ -112,7 +112,7 @@ final class TestChannel: HelperChannel {
     private(set) var requests: [HelperRequest] = []
     private var replies: [(HelperResponse?) -> Void] = []
 
-    func send(_ request: HelperRequest, reply: @escaping (HelperResponse?) -> Void) {
+    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping (HelperResponse?) -> Void) {
         requests.append(request)
         replies.append(reply)
     }

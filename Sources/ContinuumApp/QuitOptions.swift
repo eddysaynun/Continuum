@@ -77,12 +77,13 @@ extension AppModel {
                          showProblem: @escaping (Bool) -> Void) {
         guard !stoppingToQuit else { return }
         guard let prompt = QuitPrompt(model: self) else { terminate(); return }
+        let revision = snapshot.controlRevision
         switch choose(prompt) {
         case .cancel: return
         case .quit: terminate()
         case .stopAndQuit:
             // The timer or connection might have changed while the alert was open.
-            guard case .active = prompt, canConfigure, snapshot.keepAwakeEnabled else {
+            guard case .active = prompt, canConfigure, snapshot.keepAwakeEnabled, revision == snapshot.controlRevision else {
                 if hasConfirmedSleep { terminate() } else { showProblem(snapshot.sleepBlockedExternally) }
                 return
             }

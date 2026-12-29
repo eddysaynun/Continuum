@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 protocol HelperChannel: AnyObject {
     var disconnected: (() -> Void)? { get set }
-    func send(_ request: HelperRequest, reply: @escaping (HelperResponse?) -> Void)
+    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping (HelperResponse?) -> Void)
     func invalidate()
 }
 
@@ -25,11 +25,22 @@ final class XPCChannel: HelperChannel {
         connection.activate()
     }
 
-    func send(_ request: HelperRequest, reply: @escaping (HelperResponse?) -> Void) {
-        guard let data = try? JSONEncoder().encode(request),
-              let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in
-                  Task { @MainActor in reply(nil) }
-              }) as? ContinuumHelperProtocol else {
+    func send(_ request: HelperRequest, revision: UUID?, reply: @escaping (HelperResponse?) -> Void) {
+        let data: Data
+        do {
+            let encoder = JSONEncoder()
+            if let revision {
+                data = try encoder.encode(ConditionalRequest(request, revision: revision))
+            } else {
+                data = try encoder.encode(request)
+            }
+        } catch {
+            reply(nil)
+            return
+        }
+        guard let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in
+            Task { @MainActor in reply(nil) }
+        }) as? ContinuumHelperProtocol else {
             reply(nil)
             return
         }

@@ -33,6 +33,7 @@ struct EventHistory: View {
                         Button("清空…") { confirmingClear = true }
                             .disabled(!model.canConfigure || model.snapshot.safetyReason != nil ||
                                       model.snapshot.sleepRecoveryPending == true)
+                            .onChange(of: model.snapshot.controlRevision) { _, _ in confirmingClear = false }
                             .confirmationDialog("清空这台 Mac 的所有运行记录？", isPresented: $confirmingClear, titleVisibility: .visible) {
                                 Button("清空记录", role: .destructive, action: model.clearEvents)
                                 Button("取消", role: .cancel) {}
