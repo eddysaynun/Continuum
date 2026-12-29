@@ -11,6 +11,7 @@ extension IntegrationChecks {
         device.onVerifiedWrite = { [weak device] disabled in
             if !disabled { interrupted = device?.stored }
         }
+        device.elapsed += 187
         let stopped = engine.perform(.setKeepAwake(false))
         precondition(stopped.error == nil && stopped.snapshot.sleepObservation?.disabled == false)
         precondition(interrupted?.pendingEnd == .manual && interrupted?.wasActive == false)
@@ -25,6 +26,7 @@ extension IntegrationChecks {
                 precondition(!afterCrash.disabled && !afterCrash.writes.contains(true))
                 precondition(!recovered.snapshot.keepAwakeEnabled && recovered.snapshot.lastSessionEnd == .manual)
                 precondition(afterCrash.stored?.pendingEnd == nil && afterCrash.stored?.wasActive == false)
+                precondition(recovered.snapshot.events?.first?.elapsedSeconds == 187)
                 let nextStart = ProtectionEngine(io: afterCrash)
                 precondition(nextStart.snapshot.events == recovered.snapshot.events)
             }

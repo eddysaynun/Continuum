@@ -88,11 +88,29 @@ extension IntegrationChecks {
         try capture("menu", MenuPopover(model: model, showDetails: {}))
         try capture("settings", ContinuumSettings(model: model))
         try capture("settings-dark", ContinuumSettings(model: model), dark: true)
+        defaults.set(true, forKey: "notifyAutomaticEnds")
+        let enabledChannel = TestChannel()
+        let enabledAlerts = AppModel(monitor: false, defaults: defaults,
+                                     loginItems: LoginItemManager(directory: directory)) { enabledChannel }
+        enabledAlerts.refresh()
+        enabledChannel.reply(sample)
+        enabledAlerts.notices.setRemindBeforeEnd(true)
+        try capture("settings-reminders", ContinuumSettings(model: enabledAlerts))
+        sample.keepAwakeEnabled = true
+        sample.sessionPolicy?.duration = .unlimited
+        sample.elapsedSeconds = 3885
+        emit()
+        try capture("unlimited", MenuPopover(model: model, showDetails: {}))
+        sample.keepAwakeEnabled = false
+        sample.sessionPolicy?.duration = .hour
+        sample.elapsedSeconds = nil
+        emit()
         try capture("empty", DetailWindow(model: model, selection: DetailSelection(page: .events)), size: minimum)
         let base = Date(timeIntervalSince1970: 1_800_000_000)
         sample.keepAwakeEnabled = true
         sample.batteryReserve = 35
         sample.remainingSeconds = 2_124
+        sample.elapsedSeconds = 1476
         sample.canExtendSession = true
         sample.sessionPolicy?.requiresAC = true
         for index in -900...300 {
@@ -129,13 +147,14 @@ extension IntegrationChecks {
         sample.events = kinds.enumerated().map { index, kind in
             var event = ProtectionEvent(date: base.addingTimeInterval(Double(-index * 1200)), kind: kind,
                                         sample: SensorSample(batteryPercent: 83, hottestTemperature: index == 0 ? 86.2 : 59.1),
-                                        thermalLimit: 85)
+                                        thermalLimit: 85, elapsedSeconds: index.isMultiple(of: 2) ? 1_200 : nil)
             if index == 0 { event.recoveredAt = base.addingTimeInterval(3) }
             return event
         }
         sample.keepAwakeEnabled = false
         sample.temporarySession = false
         sample.remainingSeconds = nil
+        sample.elapsedSeconds = nil
         sample.canExtendSession = nil
         emit()
         try capture("events", DetailWindow(model: model, selection: DetailSelection(page: .events)),
@@ -166,6 +185,7 @@ extension IntegrationChecks {
         try capture("diagnostics", DiagnosticsView(model: model))
         if model.commandPending { channel.reply(sample) }
         channel.disconnected?()
+        precondition(!model.snapshot.helperConnected && model.connectionFailed)
         try capture("diagnostics-offline", DiagnosticsView(model: model), dark: true)
         try capture("offline", DetailWindow(model: model), size: mainSize)
         try capture("settings-offline", ContinuumSettings(model: model))

@@ -4,6 +4,12 @@ import SwiftUI
 
 struct ContinuumSettings: View {
     @ObservedObject var model: AppModel
+    @ObservedObject private var notices: EventNotifications
+
+    init(model: AppModel) {
+        self.model = model
+        self.notices = model.notices
+    }
 
     var body: some View {
         Form {
@@ -14,7 +20,7 @@ struct ContinuumSettings: View {
                         Text(display.title).tag(display)
                     }
                 }
-                NotificationOptions(notices: model.notices)
+                NotificationOptions(notices: notices)
                 if model.snapshot.helperConnected, model.snapshot.batteryReserve != nil {
                     LabeledContent("电量保护阈值") { BatteryReservePicker(model: model) }
                 }
@@ -35,7 +41,7 @@ struct ContinuumSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 470)
+        .frame(width: 460, height: notices.enabled ? 510 : 470)
     }
 }
 
@@ -485,6 +491,8 @@ private struct LidModeCard: View {
                         if snapshot.canExtendSession == true {
                             Button("延长 30 分钟", action: model.extendSession)
                                 .disabled(!model.canConfigure)
+                        } else if snapshot.remainingSeconds == nil, let elapsed = snapshot.elapsedSeconds {
+                            Text("已运行 " + durationLabel(seconds: elapsed)).monospacedDigit()
                         }
                     }
                     .frame(height: 24)

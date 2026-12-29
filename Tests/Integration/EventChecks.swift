@@ -19,6 +19,78 @@ import Foundation
 }
 
 extension IntegrationChecks {
+    @MainActor static func checkReminders() {
+        let hardware = TestHardware()
+        let engine = ProtectionEngine(io: hardware)
+        let suite = "com.edward.continuum.reminder.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let delivery = TestNotifications()
+        delivery.allow = true
+        let notices = EventNotifications(delivery: delivery, defaults: defaults)
+        notices.setEnabled(true)
+        precondition(!notices.remindBeforeEnd && delivery.requests == 1)
+        func sample(at second: TimeInterval) {
+            hardware.elapsed = second
+            engine.tick()
+            notices.observe(engine.snapshot, now: hardware.wallTime)
+        }
+
+        _ = engine.perform(.startTimed(.fifteenMinutes))
+        sample(at: 0)
+        sample(at: 600)
+        precondition(delivery.received.isEmpty, "reminder was not opt-in")
+        notices.setRemindBeforeEnd(true)
+        sample(at: 603)
+        precondition(delivery.received.isEmpty)
+        _ = engine.perform(.extendSession)
+        sample(at: 2399)
+        sample(at: 2400)
+        sample(at: 2401)
+        precondition(delivery.received.count == 1 && delivery.received[0].body.contains("延长"))
+        let restarted = EventNotifications(delivery: delivery, defaults: defaults)
+        precondition(restarted.remindBeforeEnd && restarted.enabled && delivery.requests == 1)
+        restarted.observe(engine.snapshot, now: hardware.wallTime)
+        precondition(delivery.received.count == 1, "relaunch repeated a reminder")
+
+        _ = engine.perform(.extendSession)
+        sample(at: 2402)
+        _ = engine.perform(.clearEvents)
+        sample(at: 4202)
+        precondition(delivery.received.count == 2 && delivery.received.last?.body.contains("剩余 5 分钟") == true)
+        sample(at: 4500)
+        precondition(engine.snapshot.events?.first?.elapsedSeconds == 4500)
+        precondition(delivery.received.count == 3 && delivery.received.last?.title.contains("已结束") == true)
+        _ = engine.perform(.startTimed(.eightHours))
+        sample(at: 4510)
+        sample(at: 33000)
+        precondition(delivery.received.count == 4 && !delivery.received.last!.body.contains("延长"))
+        _ = engine.perform(.setKeepAwake(false))
+        _ = engine.perform(.startTimed(.hour))
+        sample(at: 33001)
+        _ = engine.perform(.setKeepAwake(false))
+        _ = engine.perform(.startTimed(SessionDuration(rawValue: 5)!))
+        sample(at: 33002)
+        precondition(delivery.received.count == 4, "new short task inherited a reminder")
+        notices.setEnabled(false)
+        sample(at: 33302)
+        precondition(delivery.received.count == 4)
+
+        _ = engine.perform(.setKeepAwake(true))
+        hardware.elapsed += 3659
+        let resumed = ProtectionEngine(io: hardware)
+        precondition(resumed.snapshot.elapsedSeconds == 3659 && resumed.snapshot.remainingSeconds == nil)
+        precondition(durationLabel(seconds: 3659) == "1 小时")
+        precondition(durationLabel(seconds: 3660) == "1 小时 1 分钟")
+        precondition(durationLabel(seconds: 59) == "59 秒")
+        hardware.elapsed += 10
+        hardware.temperature = 92
+        resumed.tick()
+        precondition(resumed.snapshot.elapsedSeconds == nil && resumed.snapshot.events?.first?.elapsedSeconds == 3669)
+        precondition(hardware.stored?.startedAtUptime == nil && hardware.stored?.pendingElapsed == nil)
+        print("Opt-in countdown reminders and measured session durations passed")
+    }
+
     @MainActor static func checkEvents() throws {
         let hardware = TestHardware()
         let engine = ProtectionEngine(io: hardware)

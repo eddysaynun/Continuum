@@ -13,6 +13,8 @@ struct PersistedState: Codable {
     var batteryReserve: Int?
     var pendingStart: Bool?
     var pendingEnd: SessionEndReason?
+    var pendingElapsed: Int?
+    var startedAtUptime: TimeInterval?
     var sessionPolicy: SessionPolicy?
     var temporaryDuration: SessionDuration?
     var timer: SessionTimer?
@@ -32,6 +34,8 @@ struct PersistedState: Codable {
         temporaryDuration = nil
         pendingStart = nil
         pendingEnd = nil
+        pendingElapsed = nil
+        startedAtUptime = nil
     }
 }
 
@@ -98,6 +102,15 @@ final class ProtectionEngine {
         reconcileAfterStart()
     }
 
+    private var elapsedSeconds: Int? {
+        // Only compare continuous clock readings gathered in the same boot.
+        guard state.wasActive, state.pendingStart != true, state.bootID == io.bootID,
+              let start = state.startedAtUptime ?? state.timer?.started, start >= 0 else { return nil }
+        let elapsed = io.elapsed - start
+        guard elapsed >= 0, elapsed < Double(Int.max) else { return nil }
+        return Int(elapsed)
+    }
+
     var snapshot: RuntimeSnapshot {
         var result = RuntimeSnapshot(
             keepAwakeEnabled: safety.keepAwakeRequested,
@@ -119,6 +132,7 @@ final class ProtectionEngine {
         result.stateSaveFailed = saveFailed
         result.sessionPolicy = state.policy
         result.temporarySession = safety.keepAwakeRequested && state.temporaryDuration != nil
+        result.elapsedSeconds = elapsedSeconds
         result.events = state.events
         if let timer = state.timer, safety.keepAwakeRequested {
             let now = io.elapsed
@@ -326,6 +340,7 @@ final class ProtectionEngine {
                 $0.pendingStart = true
                 $0.bootID = io.bootID
                 $0.originalSleepDisabled = original
+                $0.startedAtUptime = now
                 $0.temporaryDuration = temporary
                 $0.timer = SessionTimer(duration: $0.policy.duration, now: now)
             }
@@ -342,8 +357,10 @@ final class ProtectionEngine {
     private func disable(_ reason: SessionEndReason) throws {
         // A crash on either side of the system write must finish the stop, even if
         // the next boot would normally restore an unlimited session.
+        let elapsed = elapsedSeconds
         state.endSession()
         state.pendingEnd = reason
+        state.pendingElapsed = elapsed
         persistCurrent()
         try finishStop(reason)
     }
@@ -361,25 +378,27 @@ final class ProtectionEngine {
             throw RuntimeError("未能恢复原来的休眠设置。")
         }
         _ = safety.requestDisable()
+        let elapsed = state.pendingElapsed
         state.endSession()
-        record(.ended(reason))
+        record(.ended(reason), elapsed: elapsed)
         persistCurrent()
     }
 
-    private func record(_ kind: ProtectionEvent.Kind) {
+    private func record(_ kind: ProtectionEvent.Kind, elapsed: Int? = nil) {
         let event = ProtectionEvent(date: io.wallTime, kind: kind,
                                     sample: reading.sensors, thermalLimit: state.thermalLimit,
-                                    batteryReserve: state.batteryReserve)
+                                    batteryReserve: state.batteryReserve, elapsedSeconds: elapsed)
         state.events = [event] + (state.events ?? []).prefix(ProtectionEvent.limit - 1)
     }
 
     private func forceRecovery(_ reason: SafetyReason) {
+        let elapsed = state.pendingElapsed ?? elapsedSeconds
         safety = SafetyController(thermalLimit: state.thermalLimit, batteryReserve: state.batteryReserve,
                                   latchedReason: reason)
         state.endSession()
         state.latchedReason = reason
         state.sleepRecoveryPending = true
-        record(.protection(reason))
+        record(.protection(reason), elapsed: elapsed)
         // A restart between the write and verification must resume recovery, not Keep Awake.
         persistCurrent()
         retryRecovery()

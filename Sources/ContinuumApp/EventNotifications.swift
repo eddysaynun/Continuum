@@ -31,6 +31,13 @@ struct EventAlert: Equatable {
     let title: String
     let body: String
 
+    init(endingSoon snapshot: RuntimeSnapshot) {
+        id = UUID()
+        title = "合盖模式即将结束"
+        body = snapshot.timeLabel + (snapshot.canExtendSession == true
+            ? "，可从菜单栏延长 30 分钟。" : "，请及时保存工作。")
+    }
+
     init?(_ event: ProtectionEvent) {
         id = event.id
         switch event.kind {
@@ -88,12 +95,16 @@ private final class MacNotificationDelivery: NSObject, NotificationDelivery, UNU
 @MainActor
 final class EventNotifications: ObservableObject {
     @Published private(set) var enabled: Bool
+    @Published private(set) var remindBeforeEnd: Bool
     @Published private(set) var requesting = false
     @Published private(set) var problem: String?
 
     private let delivery: NotificationDelivery
     private let defaults: UserDefaults
     private let preference = "notifyAutomaticEnds"
+    private let reminderPreference = "notifyFiveMinutesBeforeEnd"
+    private var previousRemaining: Int?
+    private var deliverySequence: UInt64 = 0
     private var initialized = false
     private var latest: ProtectionEvent?
 
@@ -101,6 +112,13 @@ final class EventNotifications: ObservableObject {
         self.delivery = delivery ?? MacNotificationDelivery()
         self.defaults = defaults
         enabled = defaults.bool(forKey: preference)
+        remindBeforeEnd = defaults.bool(forKey: reminderPreference)
+    }
+
+    func setRemindBeforeEnd(_ value: Bool) {
+        guard enabled else { return }
+        remindBeforeEnd = value
+        defaults.set(value, forKey: reminderPreference)
     }
 
     func setEnabled(_ value: Bool) {
@@ -108,6 +126,7 @@ final class EventNotifications: ObservableObject {
         problem = nil
         if !value {
             enabled = false
+            deliverySequence &+= 1
             defaults.set(false, forKey: preference)
             return
         }
@@ -124,9 +143,19 @@ final class EventNotifications: ObservableObject {
     func observe(_ snapshot: RuntimeSnapshot, now: Date = Date()) {
         guard let events = snapshot.events else { return }
         let event = events.first
+        let remaining = snapshot.keepAwakeEnabled ? snapshot.remainingSeconds : nil
         defer {
             latest = event
+            previousRemaining = remaining
             initialized = true
+        }
+        // A reminder requires a real crossing. Never fire on first launch, a short
+        // timer or a repeated poll. Extending past five minutes arms the next crossing.
+        if enabled, remindBeforeEnd, let remaining, (1...300).contains(remaining),
+           let previousRemaining, previousRemaining > 300,
+           let elapsed = snapshot.elapsedSeconds, elapsed > 300 - remaining {
+            post(EventAlert(endingSoon: snapshot))
+            return
         }
         // Establish a baseline on launch. A repeated poll or a reconnect must not
         // replay history. A pending recovery becoming verified updates the same alert.
@@ -134,8 +163,14 @@ final class EventNotifications: ObservableObject {
               let alert = EventAlert(event) else { return }
         let age = now.timeIntervalSince(event.recoveredAt ?? event.date)
         guard snapshot.sleepRecoveryPending == true || (0...120).contains(age) else { return }
+        post(alert)
+    }
+
+    private func post(_ alert: EventAlert) {
+        deliverySequence &+= 1
+        let sequence = deliverySequence
         delivery.post(alert) { [weak self] posted in
-            guard let self, self.enabled else { return }
+            guard let self, self.enabled, self.deliverySequence == sequence else { return }
             self.problem = posted ? nil : "通知发送失败，请检查系统通知设置。"
         }
     }

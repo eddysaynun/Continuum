@@ -21,6 +21,7 @@ struct IntegrationChecks {
         try checkSessions()
         try checkQuickSessions()
         try checkEvents()
+        checkReminders()
         checkTrends()
         checkXPC()
         print("Continuum integration checks passed")

@@ -13,15 +13,20 @@ enum MenuBarDisplay: String, CaseIterable {
     }
 }
 
+func durationLabel(seconds: Int) -> String {
+    if seconds < 60 { return "\(max(0, seconds)) 秒" }
+    let minutes = seconds / 60
+    if minutes < 60 { return "\(minutes) 分钟" }
+    let rest = minutes % 60
+    return "\(minutes / 60) 小时" + (rest == 0 ? "" : " \(rest) 分钟")
+}
+
 extension RuntimeSnapshot {
     var timeLabel: String {
         guard let seconds = remainingSeconds else { return "不限时" }
         if seconds <= 0 { return "正在结束" }
-        if seconds < 60 { return "剩余 \(seconds) 秒" }
-        let minutes = (seconds + 59) / 60
-        if minutes < 60 { return "剩余 \(minutes) 分钟" }
-        let rest = minutes % 60
-        return "剩余 \(minutes / 60) 小时" + (rest == 0 ? "" : " \(rest) 分钟")
+        let rounded = seconds < 60 ? seconds : ((seconds + 59) / 60) * 60
+        return "剩余 " + durationLabel(seconds: rounded)
     }
 
     var statusText: String {
@@ -57,7 +62,11 @@ struct MenuBarStatus: Equatable {
     init(snapshot: RuntimeSnapshot, display: MenuBarDisplay) {
         var lines = ["Continuum · " + snapshot.statusText]
         if snapshot.helperConnected {
-            if snapshot.keepAwakeEnabled { lines.append(snapshot.timeLabel) }
+            if snapshot.keepAwakeEnabled {
+                var time = snapshot.timeLabel
+                if let elapsed = snapshot.elapsedSeconds { time += " · 已运行 " + durationLabel(seconds: elapsed) }
+                lines.append(time)
+            }
             lines.append([
                 snapshot.hottestTemperature.map { HardwareMetric.temperature.format($0) },
                 snapshot.fanRPM.map { HardwareMetric.fan.format(Double($0)) },

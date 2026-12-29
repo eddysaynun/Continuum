@@ -94,6 +94,7 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var stateSaveFailed: Bool?
     public var sessionPolicy: SessionPolicy?
     public var temporarySession: Bool?
+    public var elapsedSeconds: Int?
     public var remainingSeconds: Int?
     public var canExtendSession: Bool?
     public var events: [ProtectionEvent]?

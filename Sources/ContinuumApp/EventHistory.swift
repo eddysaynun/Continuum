@@ -9,6 +9,11 @@ struct NotificationOptions: View {
             get: { notices.enabled }, set: { notices.setEnabled($0) }
         ))
         .disabled(notices.requesting)
+        if notices.enabled {
+            Toggle("限时任务结束前 5 分钟提醒", isOn: Binding(
+                get: { notices.remindBeforeEnd }, set: { notices.setRemindBeforeEnd($0) }
+            ))
+        }
         if let problem = notices.problem {
             Text(problem).font(.callout).foregroundStyle(.orange)
         }
@@ -89,10 +94,11 @@ private struct EventRow: View {
         switch event.kind {
         case .started(let policy):
             return policy.duration.title + (policy.requiresAC ? " · 仅接电" : " · 允许使用电池")
-        case .ended(.manual): return "已停止本次合盖运行"
-        case .ended: return "合盖模式已结束"
+        case .ended:
+            return event.elapsedSeconds.map { "运行 " + durationLabel(seconds: $0) } ?? "合盖模式已结束"
         case .protection:
-            return event.recoveredAt == nil ? "休眠恢复中" : "已恢复系统休眠"
+            let status = event.recoveredAt == nil ? "休眠恢复中" : "已恢复系统休眠"
+            return event.elapsedSeconds.map { "运行 " + durationLabel(seconds: $0) + " · " + status } ?? status
         }
     }
 
