@@ -37,6 +37,7 @@ private final class SystemProtectionIO: ProtectionIO {
         return Double(scale.numer) / Double(scale.denom) / 1_000_000_000
     }()
 
+    var wallTime: Date { Date() }
     var elapsed: TimeInterval { Double(mach_continuous_time()) * secondsPerTick }
 
     func sample() -> HardwareSample {

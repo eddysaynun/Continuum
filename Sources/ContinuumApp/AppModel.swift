@@ -16,12 +16,14 @@ final class AppModel: ObservableObject {
         self?.snapshot.mayPreventSleep ?? true
     }
 
+    let notices: EventNotifications
     private let makeChannel: () -> HelperChannel
     private var connection: HelperChannel?
     private var sequence: UInt64 = 0
     private var requestedAt: ContinuousClock.Instant?
 
-    init(monitor: Bool = true, makeChannel: @escaping () -> HelperChannel) {
+    init(monitor: Bool = true, notices: EventNotifications? = nil, makeChannel: @escaping () -> HelperChannel) {
+        self.notices = notices ?? EventNotifications()
         self.makeChannel = makeChannel
         guard monitor else { return }
         refresh()
@@ -95,6 +97,8 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func clearEvents() { send(.clearEvents) }
+
     func clearError() { errorMessage = nil }
 
     private func send(_ request: HelperRequest, at now: ContinuousClock.Instant = .now) {
@@ -121,7 +125,10 @@ final class AppModel: ObservableObject {
             self.requestedAt = nil
             if self.commandPending { self.commandPending = false }
             if self.connectionFailed { self.connectionFailed = false }
-            if self.snapshot != response.snapshot { self.snapshot = response.snapshot }
+            if self.snapshot != response.snapshot {
+                self.snapshot = response.snapshot
+                self.notices.observe(response.snapshot)
+            }
             if request != .snapshot || response.error != nil { self.errorMessage = response.error }
             self.updates.resumeIfSafe()
         }

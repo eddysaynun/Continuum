@@ -5,6 +5,7 @@ import Foundation
 final class TestHardware: ProtectionIO {
     enum Failure: Error { case simulated }
     var bootID = "first"
+    var wallTime: Date { Date(timeIntervalSinceReferenceDate: elapsed) }
     var elapsed: TimeInterval = 0
     var battery: Double? = 75
     var temperature: Double? = 50

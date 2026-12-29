@@ -12,7 +12,7 @@ grep -E '/(ContinuumCore|CHIDSensors)\.build/' "$objects" > "$work/core.objects"
 swiftc -swift-version 5 -parse-as-library -I "$bin/Modules" -I "$bin/CHIDSensors.build" \
   -F "$frameworks" -Xlinker -rpath -Xlinker "$frameworks" \
   -Xlinker -filelist -Xlinker "$work/core.objects" \
-  Sources/ContinuumApp/{AppModel,HelperChannel,LoginItemManager,UpdateController}.swift \
+  Sources/ContinuumApp/{AppModel,EventNotifications,HelperChannel,LoginItemManager,UpdateController}.swift \
   Sources/ContinuumHelper/{ProtectionEngine,SessionTimer,SystemControl}.swift \
   Tests/Integration/*.swift -o "$work/Checks"
 codesign --force --sign - "$work/Checks"

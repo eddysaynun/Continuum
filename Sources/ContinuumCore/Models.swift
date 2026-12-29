@@ -67,7 +67,11 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var sessionPolicy: SessionPolicy?
     public var remainingSeconds: Int?
     public var canExtendSession: Bool?
-    public var lastSessionEnd: SessionEndReason?
+    public var events: [ProtectionEvent]?
+    public var lastSessionEnd: SessionEndReason? {
+        guard case .ended(let reason) = events?.first?.kind else { return nil }
+        return reason
+    }
     public var mayPreventSleep: Bool { keepAwakeEnabled || sleepRecoveryPending == true }
     public var helperConnected: Bool
     public var restoreAfterReboot: Bool
@@ -112,6 +116,7 @@ public enum HelperRequest: Codable, Equatable, Sendable {
     case setRestoreAfterReboot(Bool)
     case setSessionPolicy(SessionPolicy)
     case extendSession
+    case clearEvents
     case setFanMode(FanMode, rpm: Int?)
 }
 

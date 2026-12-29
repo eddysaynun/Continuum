@@ -18,6 +18,7 @@ private struct ContinuumSettings: View {
         Form {
             Section("常规") {
                 StartupOptions(model: model)
+                NotificationOptions(notices: model.notices)
                 LabeledContent("温度保护阈值") {
                     if model.snapshot.helperConnected {
                         ThermalSlider(model: model, showsValue: true)
@@ -32,7 +33,7 @@ private struct ContinuumSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 340)
+        .frame(width: 460, height: 405)
     }
 }
 
@@ -104,29 +105,49 @@ struct MenuPopover: View {
 
 }
 
+enum DetailPage: String, CaseIterable {
+    case overview = "概览"
+    case events = "记录"
+}
+
 struct DetailWindow: View {
     @ObservedObject var model: AppModel
+    @State var page: DetailPage = .overview
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                IdentityHeader(snapshot: model.snapshot, detailed: true) {
-                    StartupMenu(model: model)
+        VStack(spacing: 0) {
+            IdentityHeader(snapshot: model.snapshot, detailed: true) {
+                Picker("视图", selection: $page) {
+                    ForEach(DetailPage.allCases, id: \.self) { page in
+                        Text(page.rawValue).tag(page)
+                    }
                 }
-
-                StatusBanners(model: model)
-
-                HStack(alignment: .top, spacing: 12) {
-                    HardwareStatusCard(snapshot: model.snapshot)
-                    LidModeCard(model: model)
-                }
-
-                HStack(alignment: .top, spacing: 12) {
-                    ThermalProtectionCard(model: model)
-                    RuntimePolicyCard(snapshot: model.snapshot)
-                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: CGFloat(DetailPage.allCases.count * 70))
+                StartupMenu(model: model)
             }
-            .padding(18)
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
+            ScrollView {
+                VStack(spacing: 12) {
+                    StatusBanners(model: model)
+                    switch page {
+                    case .overview:
+                        HStack(alignment: .top, spacing: 12) {
+                            HardwareStatusCard(snapshot: model.snapshot)
+                            LidModeCard(model: model)
+                        }
+                        HStack(alignment: .top, spacing: 12) {
+                            ThermalProtectionCard(model: model)
+                            RuntimePolicyCard(snapshot: model.snapshot)
+                        }
+                    case .events:
+                        EventHistory(model: model)
+                    }
+                }
+                .padding(18)
+            }
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
@@ -217,7 +238,7 @@ private struct MetricTile: View {
     }
 }
 
-private struct ThermaCard<Content: View>: View {
+struct ThermaCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     init(@ViewBuilder content: () -> Content) {
@@ -334,7 +355,7 @@ private struct ThermalProtectionCard: View {
             HStack(alignment: .top, spacing: 12) {
                 ComponentTitle(
                     title: "过热保护",
-                    subtitle: "达到阈值后恢复系统休眠并通知",
+                    subtitle: "达到阈值后恢复系统休眠",
                     icon: "shield.checkered"
                 )
                 Spacer()
@@ -409,7 +430,7 @@ private struct LidModeCard: View {
     }
 }
 
-private extension SessionDuration {
+extension SessionDuration {
     var title: String {
         if self == .unlimited { return "不限时" }
         return rawValue < 60 ? "\(rawValue) 分钟" : "\(rawValue / 60) 小时"
@@ -507,6 +528,7 @@ private struct StartupMenu: View {
     var body: some View {
         Menu {
             StartupOptions(model: model)
+            NotificationOptions(notices: model.notices)
             Divider()
             UpdateOptions(updates: model.updates)
             Divider()
@@ -552,7 +574,7 @@ private struct StatusBanners: View {
                 Image(systemName: "shield.lefthalf.filled")
                 VStack(alignment: .leading, spacing: 2) {
                     Text("已为安全恢复系统休眠").fontWeight(.medium)
-                    Text(safetyReason(reason)).font(.caption)
+                    Text(SafetyReason(rawValue: reason)?.title ?? reason).font(.caption)
                 }
                 Spacer()
                 Button("确认") { model.acknowledgeSafety() }.disabled(!model.canConfigure)
@@ -572,16 +594,6 @@ private struct StatusBanners: View {
             }
             .padding(11)
             .background(Color.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
-        }
-    }
-
-    private func safetyReason(_ value: String) -> String {
-        switch value {
-        case "lowBattery": return "电量已低于 20%"
-        case "overTemperature": return "温度已达到保护阈值"
-        case "sensorUnavailable": return "关键传感器数据不可用"
-        case "stateVerificationFailed": return "无法验证系统休眠状态"
-        default: return value
         }
     }
 }

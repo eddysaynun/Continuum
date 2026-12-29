@@ -12,14 +12,13 @@ struct PersistedState: Codable {
     var sleepRecoveryPending: Bool?
     var sessionPolicy: SessionPolicy?
     var timer: SessionTimer?
-    var lastSessionEnd: SessionEndReason?
+    var events: [ProtectionEvent]?
 
     var policy: SessionPolicy { sessionPolicy ?? SessionPolicy() }
 
-    mutating func endSession(_ reason: SessionEndReason?) {
+    mutating func endSession() {
         wasActive = false
         timer = nil
-        lastSessionEnd = reason
     }
 }
 
@@ -32,6 +31,7 @@ struct HardwareSample {
 protocol ProtectionIO: AnyObject {
     var bootID: String { get }
     var elapsed: TimeInterval { get }
+    var wallTime: Date { get }
     func sample() -> HardwareSample
     func isSleepDisabled() throws -> Bool
     /// Returns only after verifying the new setting.
@@ -59,6 +59,7 @@ final class ProtectionEngine {
         }
         safety = SafetyController(thermalLimit: state.thermalLimit, latchedReason: state.latchedReason)
         state.thermalLimit = safety.thermalLimit
+        state.events = Array((state.events ?? []).prefix(ProtectionEvent.limit))
         reading = io.sample()
         reconcileAfterStart()
     }
@@ -78,7 +79,7 @@ final class ProtectionEngine {
         result.sleepRecoveryPending = state.sleepRecoveryPending == true
         result.stateSaveFailed = saveFailed
         result.sessionPolicy = state.policy
-        result.lastSessionEnd = state.lastSessionEnd
+        result.events = state.events
         if let timer = state.timer, safety.keepAwakeRequested {
             let now = io.elapsed
             result.remainingSeconds = timer.remaining(at: now)
@@ -147,6 +148,11 @@ final class ProtectionEngine {
                 throw RuntimeError("计时已结束，或延长后将超过 8 小时。")
             }
             try saveChange { $0.timer = extended }
+        case .clearEvents:
+            guard safety.latchedReason == nil, state.sleepRecoveryPending != true else {
+                throw RuntimeError("请先确认当前保护事件。")
+            }
+            try saveChange { $0.events = [] }
         case .setFanMode(let mode, let rpm):
             guard mode == .automatic, rpm == nil else { throw RuntimeError("风扇仅支持系统自动控制。") }
         }
@@ -200,13 +206,16 @@ final class ProtectionEngine {
                 $0.wasActive = true
                 $0.bootID = io.bootID
                 $0.originalSleepDisabled = original
-                $0.lastSessionEnd = nil
                 if !resuming {
                     $0.timer = SessionTimer(duration: $0.policy.duration, now: now)
                 }
             }
             try io.setSleepDisabled(true)
             lastVerified = now
+            if !resuming {
+                record(.started(state.policy))
+                persistCurrent()
+            }
         } catch {
             forceRecovery(.stateVerificationFailed)
             throw RuntimeError("开启失败，已触发休眠保护。")
@@ -221,15 +230,23 @@ final class ProtectionEngine {
             throw RuntimeError("未能恢复原来的休眠设置。")
         }
         _ = safety.requestDisable()
-        state.endSession(reason)
+        state.endSession()
+        record(.ended(reason))
         persistCurrent()
+    }
+
+    private func record(_ kind: ProtectionEvent.Kind) {
+        let event = ProtectionEvent(date: io.wallTime, kind: kind,
+                                    sample: reading.sensors, thermalLimit: state.thermalLimit)
+        state.events = [event] + (state.events ?? []).prefix(ProtectionEvent.limit - 1)
     }
 
     private func forceRecovery(_ reason: SafetyReason) {
         safety = SafetyController(thermalLimit: state.thermalLimit, latchedReason: reason)
-        state.endSession(nil)
+        state.endSession()
         state.latchedReason = reason
         state.sleepRecoveryPending = true
+        record(.protection(reason))
         // A restart between the write and verification must resume recovery, not Keep Awake.
         persistCurrent()
         retryRecovery()
@@ -244,11 +261,17 @@ final class ProtectionEngine {
             return
         }
         state.sleepRecoveryPending = false
+        if case .protection = state.events?.first?.kind {
+            state.events?[0].recoveredAt = io.wallTime
+        }
         persistCurrent()
     }
 
     private func reconcileAfterStart() {
         if state.sleepRecoveryPending == true {
+            if state.events?.first == nil {
+                record(.protection(state.latchedReason ?? .stateVerificationFailed))
+            }
             retryRecovery()
             return
         }
@@ -270,7 +293,8 @@ final class ProtectionEngine {
             let end = endCondition(at: io.elapsed)
             guard resume, state.latchedReason == nil, !timedReboot, end == nil else {
                 if disabled { try io.setSleepDisabled(false) }
-                state.endSession(timedReboot ? .restart : end ?? .restart)
+                state.endSession()
+                record(.ended(timedReboot ? .restart : end ?? .restart))
                 persistCurrent()
                 return
             }
