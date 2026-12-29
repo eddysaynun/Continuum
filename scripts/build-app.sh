@@ -2,12 +2,16 @@
 set -euo pipefail
 
 project_dir=${0:A:h:h}
+swift_build=(swift build --build-system native -c release)
+if [[ ${1:-} == --arm64 ]]; then
+  swift_build+=(--arch arm64)
+  shift
+fi
 output_dir=${1:-"$project_dir/build"}
 bundle="$output_dir/Continuum.app"
 iconset="$output_dir/AppIcon.iconset"
 
 cd "$project_dir"
-swift_build=(swift build --build-system native -c release)
 "${swift_build[@]}"
 bin_dir=$("${swift_build[@]}" --show-bin-path)
 if (( $# == 0 )); then

@@ -3,7 +3,7 @@ set -euo pipefail
 umask 022
 cd "${0:A:h:h}"
 
-[[ $(uname -m) == arm64 ]] || { echo "Build on Apple Silicon without Rosetta." >&2; exit 1; }
+host_arch=arm64
 installer_args=()
 output="$PWD/build"
 case "${1:-}" in
@@ -18,8 +18,13 @@ case "${1:-}" in
     ;;
   --github)
     [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_WORKFLOW:-} == Release &&
+       ${GITHUB_REPOSITORY:-} == eddysaynun/Continuum &&
        ${GITHUB_REF:-} == refs/heads/main && ${CONTINUUM_CI_RUN_ID:-} == <-> ]] ||
       { echo "Use the GitHub Release workflow after CI passes." >&2; exit 1; }
+    # Only a deliberately selected hosted Intel Mac may cross-build an installer.
+    if [[ ${CONTINUUM_BUILD_ARCH:-} == x86_64 && ${RUNNER_ARCH:-} == X64 ]]; then
+      host_arch=x86_64
+    fi
     unset APP_SIGN_IDENTITY
     output="$PWD/build/github"
     suffix=""
@@ -30,6 +35,7 @@ case "${1:-}" in
     ;;
   *) echo "Usage: $0 [--github | --notarize]" >&2; exit 1 ;;
 esac
+[[ $(uname -m) == "$host_arch" ]] || { echo "Expected a native $host_arch build host." >&2; exit 1; }
 
 mkdir -p "$output"
 work=$(mktemp -d "$PWD/build/dmg.XXXXXXXX")
@@ -41,7 +47,7 @@ helper=Library/PrivilegedHelperTools/com.edward.continuum.helper
 daemon=com.edward.continuum.helper.plist
 mkdir -p "$root/Applications" "$root/Library/LaunchDaemons" "$root/${helper:h}" "$state" "$work/image"
 
-./scripts/build-app.sh "$work"
+./scripts/build-app.sh --arm64 "$work"
 mv "$work/Continuum.app" "$app"
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 name="Continuum-$version-arm64$suffix"
@@ -77,9 +83,12 @@ codesign --verify --strict --deep -R="$requirement" "$client"
 codesign --verify --strict "$payload/$helper"
 cmp "$payload/$helper" "$client/Contents/$helper"
 cmp "$payload/Library/LaunchDaemons/$daemon" "packaging/$daemon"
+[[ $(xmllint --nonet --xpath 'string(/installer-gui-script/options/@hostArchitectures)' "$work/expanded/Distribution") == arm64 ]] ||
+  { echo "Expected an Apple Silicon installer." >&2; exit 1; }
 for binary in "$client/Contents/MacOS/Continuum" "$payload/$helper"; do
-  lipo "$binary" -verify_arch arm64
+  [[ $(lipo -archs "$binary") == arm64 ]] || { echo "Expected an arm64 binary: $binary" >&2; exit 1; }
 done
+lipo "$client/Contents/Frameworks/Sparkle.framework/Sparkle" -verify_arch arm64
 
 notarize() {
   xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait

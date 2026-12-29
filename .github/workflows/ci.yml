@@ -7,7 +7,7 @@ on:
 jobs:
   build:
     # Run tests natively on Intel and cross-build the shipping architecture.
-    # The Release job also runs the full test suite on the arm64 packaging host.
+    # The Release job repeats the suite on its selected packaging host.
     runs-on: macos-26-intel
     permissions:
       contents: read
