@@ -5,7 +5,7 @@
 <h1 align="center">Continuum</h1>
 
 <p align="center">
-  为 macOS 提供带电量和温度保护的安全合盖运行能力。
+  让 MacBook 合盖运行，支持电量和温度保护。
 </p>
 
 <p align="center">
@@ -14,8 +14,9 @@
 
 Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在合盖后继续运行，并提供明确的开关、持续监控和故障安全恢复。
 
-> [!IMPORTANT]
-> 合盖运行会增加耗电和发热。Continuum 能降低风险，但无法替代硬件限制或 macOS 固件保护。请保持 Mac 通风，并谨慎使用此功能。
+适用于搭载 Apple Silicon 的 MacBook，需 macOS 15 或更高版本。
+
+[下载 Continuum 0.3.4（Apple Silicon）](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg) · [SHA-256 文件](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg.sha256) · [发布说明](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.4)
 
 ## 核心特性
 
@@ -28,9 +29,9 @@ Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在合盖
 - 传感器监控和休眠保护在本地运行。Sparkle 仅在手动检查或用户开启自动更新后访问 GitHub，不发送传感器数据。
 - 从源码构建仅需 Apple 命令行工具，无需安装完整 Xcode。
 
-## 0.3.4 使用指南
+## 使用指南
 
-0.3.4（构建 14）会同时更新应用与后台服务。界面、诊断和通知支持简体中文和英文，跟随 macOS 为 Continuum 选择的应用语言。
+界面、诊断和通知支持简体中文和英文，跟随 macOS 为 Continuum 选择的应用语言。
 
 <p align="center">
   <img src="Assets/Overview-zh-Hans.png" width="760" alt="Continuum 限时合盖任务与自动恢复休眠设置">
@@ -50,7 +51,7 @@ Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在合盖
 
 在 **打开详情 → … → 运行诊断** 中，可重新检查服务连接、系统休眠和传感器。若合盖模式已关闭但系统仍禁止休眠，请检查其他防休眠工具，处理后点“复查”。“复制诊断信息”只会复制版本和状态，不会自动上传。
 
-## 默认安全策略
+## 默认保护设置
 
 | 保护项 | 默认行为 |
 | --- | --- |
@@ -73,55 +74,9 @@ Continuum 可长期保留在 macOS 顶部菜单栏：
 - 仅退出应用会关闭菜单栏入口，后台服务继续执行已生效的安全策略。
 - **重启后恢复不限时任务**独立于登录启动，默认关闭。
 
-## 安装
+## 软件更新
 
-适用于运行 macOS 15 或更高版本的 Apple Silicon MacBook，主要在 M5 上验证。安装需要管理员权限，用于将应用放到 `/Applications/Continuum.app`，并注册负责电量、温度和休眠保护的系统后台服务。
-
-### 从 DMG 安装
-
-[下载 Continuum 0.3.4（Apple Silicon）](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg) · [SHA-256 文件](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg.sha256) · [发布说明](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.4)
-
-> [!WARNING]
-> 此版本的安装包没有 Developer ID 签名，未经 Apple 公证。安装会以管理员权限注册后台服务。校验和可检查下载文件是否一致，无法验证开发者身份。仅在信任来源并理解风险时继续。
-
-1. 下载上面的两个文件，在下载目录运行 `shasum -a 256 -c Continuum-0.3.4-arm64.dmg.sha256`，确认输出为 `OK`。
-2. 保持屏幕打开，双击 DMG 中的 PKG，按系统安装器提示授权。升级前先关闭合盖模式，无需卸载。
-3. 如果 macOS 提示无法验证开发者，请先确认来源。确信文件可信且未被篡改时，可以按 [Apple 安全说明](https://support.apple.com/zh-cn/102445) 在“系统设置 → 隐私与安全性”中为该安装包选择“仍要打开”。请保留 Gatekeeper。校验失败、文件损坏或出现恶意软件警告时请停止安装。
-4. 从“应用程序”打开 Continuum。确认主窗口显示“已就绪”且传感器读数正常，再按需开启合盖模式。按 `⌘,` 可打开设置。
-
-### 从源码安装
-
-首次构建需联网下载 SwiftPM 锁定的 Sparkle 2。先安装 Apple 命令行工具（已安装可跳过），安装完成后再运行下一组命令。
-
-```sh
-xcode-select --install
-```
-
-```sh
-git clone https://github.com/eddysaynun/Continuum.git
-cd Continuum
-make test
-make install
-```
-
-按提示输入管理员密码。安装完成后，Continuum 会打开主窗口并显示菜单栏图标。请保留源码目录，以便后续更新或卸载。仅运行 `make build` 生成的应用可预览界面，无法独立安装后台服务。
-
-## 更新应用和后台服务
-
-在菜单栏选择 **打开详情 → … → 检查更新**。开启 **自动更新** 后，Sparkle 在应用运行时约每 24 小时检查一次，在后台下载符合条件的完整 PKG。此选项默认关闭，旧版仅开启定期检查的用户需要重新开启。**版本记录** 会显示当前版本并打开 GitHub Releases。
-
-手动检查时，确认更新后才会下载。Sparkle 验证更新清单和安装包签名，安装时仍需 macOS 管理员授权。启用合盖模式时会暂缓更新。0.3.3（构建 12）和 0.3.4 测试版（构建 13）均可在应用内升级到 0.3.4（构建 14）。未内置 Sparkle 的旧版需先通过 DMG 手动升级一次。
-
-更新前请保持屏幕打开，关闭合盖模式，等待依赖持续运行的任务完成。更新会恢复系统正常休眠。**无需先卸载**，卸载会删除设置。
-
-- **源码安装**：在干净的源码目录运行 `make update`。它只允许当前分支快进更新，通过自检后重新安装并打开应用。
-- **DMG 安装**：按上面的步骤运行新版完整 PKG。安装器会关闭旧应用，同时替换应用和后台服务，保留温度阈值、重启策略及登录启动设置。单独替换应用可能导致服务拒绝连接。
-
-更新完成后确认服务已就绪，再按需重新开启合盖模式。若中途失败或提示“保护服务未连接”，请保持屏幕打开，用可信的完整安装包重新安装或在源码目录运行 `make install`。如休眠未恢复，请参阅[恢复步骤](SECURITY.md#operational-recovery)。
-
-## 卸载与恢复
-
-在源码目录运行 `make uninstall`。没有本地源码时，请先按上面的步骤克隆仓库并进入目录。卸载会恢复正常休眠，删除应用、后台服务、系统状态和当前用户的登录启动项。仅将应用移到废纸篓会留下后台服务。
+从菜单栏选择 **打开详情 → … → 检查更新**。开启 **自动更新** 后，应用运行时约每 24 小时检查一次，在后台下载应用和服务的完整更新。**版本记录** 显示当前版本并打开 GitHub Releases。
 
 ## 架构
 
@@ -151,19 +106,7 @@ make dmg           # 构建本地 PKG、DMG 和磁盘映像校验文件
 make test-updates  # 隔离测试更新检查和下载，不执行系统安装
 ```
 
-自动构建和测试不会修改当前系统的休眠或风扇状态。除只读探测参数外，请勿直接运行 helper 可执行文件；安装后由 launchd 管理其生命周期。
-
-### macOS 安装包
-
-在 Apple Silicon Mac 上运行 `make dmg`。生成的 `*-local.dmg` 仅供本地测试，安装包未经 Developer ID 签名和 Apple 公证，macOS 可能阻止安装。请勿将本地测试包上传到 GitHub Releases。
-
-公开发布由 [GitHub Actions 流水线](docs/updates.md#github-release-流水线) 完成。如需单独验证公证流程，在钥匙串中配置 Developer ID Application 和 Developer ID Installer 证书及私钥，以及 `notarytool` 的凭据配置。将两个证书的完整名称和凭据配置名分别设为环境变量 `APP_SIGN_IDENTITY`、`INSTALLER_SIGN_IDENTITY` 和 `NOTARY_PROFILE`。运行 `make release-dmg` 会签名并将 PKG 和 DMG 提交给 Apple 公证，附加公证票据并执行 Gatekeeper 检查。此命令不会发布到 GitHub。
-
-## 项目状态
-
-Continuum 提供源码和未公证的 DMG，硬件验证仍在进行。详见[更新测试与发布说明](docs/updates.md)。现阶段不包含已公证下载包、长期传感器存档、自定义风扇曲线、Intel Mac 验证或 App Store 分发。
-
-安全问题请按照 [SECURITY.md](SECURITY.md) 报告。贡献方式请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
+[更新与发布](docs/updates.md) · [贡献指南](CONTRIBUTING.md) · [问题报告](SECURITY.md)
 
 ## 许可证
 

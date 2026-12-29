@@ -18,11 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/github"
 REPO = "eddysaynun/Continuum"
 FEED = "updates/appcast.xml"
-WARNING = (
-    "安装包没有 Developer ID 签名，未经 Apple 公证。请保持屏幕打开，关闭合盖模式，确认来源可信后再授权安装。\n"
-    "No Developer ID signature or Apple notarization. Keep the lid open and turn off Keep Awake. "
-    "Authorize installation only if you trust the source."
-)
 
 
 def output(*args):
@@ -65,7 +60,7 @@ def verify_signer(secret):
 
 def sparkle_notes(changes):
     # Sparkle displays plain text, while the GitHub release uses Markdown headings.
-    return WARNING + "\n\n" + re.sub(r"^## ", "", changes, flags=re.MULTILINE)
+    return re.sub(r"^## ", "", changes, flags=re.MULTILINE)
 
 
 def prepare_feed(info, package, changes, secret):
@@ -108,6 +103,106 @@ def promote_feed(sha, tag, feed):
     if base64.b64decode(remote["content"]) != feed:
         raise SystemExit("Published appcast differs from the signed file.")
     print(f"Verified Sparkle feed at {commit}")
+
+
+def download(url, dest):
+    subprocess.run(
+        [
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--retry",
+            "4",
+            "--retry-all-errors",
+            "--max-time",
+            "90",
+            url,
+            "-o",
+            dest,
+        ],
+        check=True,
+    )
+
+
+def current_release_item(feed, info):
+    root = ET.fromstring(feed)
+    channel = root.find("channel")
+    ns = f"{{{NAMESPACE}}}"
+    items = root.findall("channel/item")
+    version = info["CFBundleShortVersionString"]
+    if (
+        len(items) != 1
+        or channel.findtext(ns + "bundleIdentifier") != info["CFBundleIdentifier"]
+        or items[0].findtext(ns + "version") != info["CFBundleVersion"]
+        or items[0].findtext(ns + "shortVersionString") != version
+    ):
+        raise SystemExit("The signed feed must match this release and build.")
+    item = items[0]
+    url = f"https://github.com/{REPO}/releases/download/v{version}/Continuum-{version}-arm64.pkg"
+    package = item.find("enclosure")
+    description = item.find("description")
+    if (
+        package is None
+        or package.get("url") != url
+        or package.get(ns + "installationType") != "package"
+        or not package.get(ns + "edSignature")
+        or description is None
+        or description.get(ns + "format") != "plain-text"
+        or len(description)
+    ):
+        raise SystemExit("Unexpected Sparkle package or release notes.")
+    return root, description, package
+
+
+def refresh_notes(info, changes, secret, *, publish):
+    # Never create a release or rebuild an existing version to edit its notes.
+    key_args = verify_signer(secret)
+    previous = (ROOT / FEED).read_bytes()
+    root, description, enclosure = current_release_item(previous, info)
+    tag = "v" + info["CFBundleShortVersionString"]
+    notes = sparkle_notes(changes)
+    feed = previous
+    if description.text != notes:
+        description.text = notes
+        ET.register_namespace("sparkle", NAMESPACE)
+        target = OUT / "appcast.xml"
+        ET.ElementTree(root).write(target, encoding="utf-8", xml_declaration=True)
+        run_signer(key_args, target, secret=secret)
+        run_signer(key_args, "--verify", target, secret=secret)
+        feed = target.read_bytes()
+        if ET.tostring(ET.fromstring(feed)) != ET.tostring(root):
+            raise SystemExit("Signing changed the appcast content.")
+    if not publish:
+        print("Verified release notes without publishing.")
+        return
+    release = api("releases/latest")
+    url = enclosure.get("url")
+    assets = [a for a in release["assets"] if a["browser_download_url"] == url]
+    if release["tag_name"] != tag or len(assets) != 1:
+        raise SystemExit("Latest release and signed package do not match.")
+    with tempfile.TemporaryDirectory() as directory:
+        package = Path(directory) / "Continuum.pkg"
+        download(url, package)
+        digest = "sha256:" + hashlib.sha256(package.read_bytes()).hexdigest()
+        length = str(package.stat().st_size)
+        if digest != assets[0]["digest"] or length != enclosure.get("length"):
+            raise SystemExit("Published package differs from the signed release.")
+        signature = enclosure.get(f"{{{NAMESPACE}}}edSignature")
+        run_signer(key_args, "--verify", package, signature, secret=secret)
+        check_package(info, package)
+    sha = output("git", "rev-parse", "HEAD")
+    if sha != os.environ.get("GITHUB_SHA") or api("commits/main")["sha"] != sha:
+        raise SystemExit("Release notes must use the latest commit on main.")
+    if (release["body"] or "").strip() != changes:
+        updated = api(
+            f"releases/{release['id']}", "--method", "PATCH", "-f", "body=" + changes
+        )
+        if updated["body"].strip() != changes:
+            raise SystemExit("Release notes verification failed.")
+    if feed != previous:
+        promote_feed(sha, tag, feed)
 
 
 def publish(tag, version, notes, files, *, sparkle=None):
@@ -185,24 +280,7 @@ def publish(tag, version, notes, files, *, sparkle=None):
         for file in files:
             url = f"https://github.com/{REPO}/releases/download/{tag}/{file.name}"
             dest = Path(folder) / file.name
-            subprocess.run(
-                [
-                    "curl",
-                    "--fail",
-                    "--silent",
-                    "--show-error",
-                    "--location",
-                    "--retry",
-                    "4",
-                    "--retry-all-errors",
-                    "--max-time",
-                    "90",
-                    url,
-                    "-o",
-                    dest,
-                ],
-                check=True,
-            )
+            download(url, dest)
             if dest.read_bytes() != file.read_bytes():
                 raise SystemExit(f"Public download differs: {file.name}")
             print(f"Verified {url}")
@@ -224,6 +302,7 @@ def require_release_runner():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--notes-only", action="store_true")
     parser.add_argument(
         "--sparkle",
         action="store_true",
@@ -238,32 +317,23 @@ def main():
     if not re.fullmatch(r"\d+\.\d+\.\d+", version) or not build.isdecimal():
         raise SystemExit("Invalid version or build number.")
     tag = f"v{version}"
+    changes = (ROOT / f"docs/releases/{version}.md").read_text().strip()
+    if not changes:
+        raise SystemExit("Release notes cannot be empty.")
+    OUT.mkdir(parents=True, exist_ok=True)
+    notes = OUT / "notes.md"
+    notes.write_text(changes + "\n")
+    if args.notes_only:
+        if not args.sparkle:
+            parser.error("--notes-only requires --sparkle")
+        refresh_notes(info, changes, secret, publish=args.publish)
+        return
     dmg = OUT / f"Continuum-{version}-arm64.dmg"
     checksum = OUT / f"{dmg.name}.sha256"
     expected = hashlib.sha256(dmg.read_bytes()).hexdigest()
     if checksum.read_text().strip() != f"{expected}  {dmg.name}":
         raise SystemExit("DMG checksum mismatch.")
     print(f"{tag} ({build}) SHA-256 {expected}", flush=True)
-    changes = ROOT / f"docs/releases/{version}.md"
-    changes = changes.read_text().strip()
-    if args.sparkle:
-        channel_zh = "支持 Sparkle 自动下载，安装时仍需管理员授权。"
-        channel_en = "Sparkle can download this update automatically. Installation requires administrator approval."
-    else:
-        channel_zh = "本版仅供手动下载安装，未推送到 Sparkle。"
-        channel_en = (
-            "This release is a manual download only. It is not in the Sparkle feed."
-        )
-    template = (ROOT / ".github/release-notes.md").read_text()
-    notes = OUT / "notes.md"
-    notes.write_text(
-        template.replace("{{version}}", version)
-        .replace("{{build}}", build)
-        .replace("{{minimum}}", info["LSMinimumSystemVersion"])
-        .replace("{{channel_zh}}", channel_zh)
-        .replace("{{channel_en}}", channel_en)
-        .replace("{{changes}}", changes)
-    )
     if args.sparkle and not args.publish:
         key_args = verify_signer(secret)
         # Exercise the real signing key without generating a distributable update.

@@ -32,6 +32,8 @@
 2. 打开 [Actions → Release](https://github.com/eddysaynun/Continuum/actions/workflows/release.yml)，选择 `main`。普通推送只运行 CI。
 3. 保持 `sparkle` 勾选，点击 **Run workflow**，发布 DMG、校验文件和完整 PKG，并更新签名清单。取消勾选只发布 DMG 和校验文件。勾选 `dry_run` 时不创建 Release、标签或清单提交，开启 Sparkle 时会验证现有清单并用随机数据测试签名。
 
+GitHub Release 的正文取自 `docs/releases/<版本号>.md`，Sparkle 使用其中的纯文本变更说明。若只需修改当前正式版的说明，将修改推送到 `main` 后，在 Release 流水线勾选 `notes_only` 并保持 `sparkle` 开启。流程会验证已有签名、版本和公开 PKG，更新 Release 正文并重新签署清单。标签、构建号和附件保持不变。
+
 云端签名使用仓库的 Actions Secret `SPARKLE_PRIVATE_KEY`，内容为 Sparkle 导出格式的单行 Base64 私钥。仅选中 Sparkle 的签名步骤读取它，由标准输入传给签名工具。维护者应限制工作流和主分支的写权限。保留本机钥匙串和独立的加密备份。
 
 Release 先等待同一提交在 `main` 上的 push CI 通过。检查失败、取消、超时或找不到对应运行时，发布停止。确认主分支仍指向该提交后，GitHub 托管的 Mac 才开始打包和签名。若运行器不足，等资源恢复后重试失败的 CI，再重跑 Release。只有 GitHub Actions 负责生成公开发布包，本机可用 `make test-updates` 验证隔离测试包。
@@ -42,7 +44,7 @@ Release 先等待同一提交在 `main` 上的 push CI 通过。检查失败、�
 
 ## 公证版与 Sparkle 发布检查
 
-1. 核对提交与版本，递增 `CFBundleVersion`。按 [README](../README.zh-CN.md#macos-安装包) 配置 Developer ID 和公证凭据，执行 `make release-dmg`。保留生成的公证 PKG、DMG 和 DMG 校验文件。
+1. 核对提交与版本，递增 `CFBundleVersion`。将 Developer ID Application 和 Developer ID Installer 证书的完整名称分别设为环境变量 `APP_SIGN_IDENTITY`、`INSTALLER_SIGN_IDENTITY`，将 `notarytool` 凭据配置名设为 `NOTARY_PROFILE`，执行 `make release-dmg`。保留生成的公证 PKG、DMG 和 DMG 校验文件。
 2. 在独立测试机验证浏览器首次下载、全新安装、上一版授权升级、取消授权、失败恢复和应用重启。确认保护服务已连接，温度阈值、重启策略、安全事件及登录项均保留。
 3. 将纯文本更新日志写入 `build/notes.txt`，执行 `python3 scripts/sign_update.py build/notes.txt`。脚本检查正式 PKG 的公证票据、Gatekeeper、内置版本和公钥，生成签名的 `build/appcast.xml`。不会更改线上清单。
 4. 仅在明确决定发布后，将正式 PKG、DMG 和校验文件作为对应 `v<版本>` 的 Release 附件。不要上传任何 `-local` 测试文件。先发布并验证公开 PKG 下载地址和内容，再用生成文件原样替换 `updates/appcast.xml` 并提交推送。改动清单的任何字节都需要重新签名。

@@ -17,9 +17,72 @@ class ReleaseTests(unittest.TestCase):
         notes = release.sparkle_notes(
             "## 本次更新\n\n- 合盖\n\n## What changed\n\n- Timer"
         )
-        self.assertIn("未经 Apple 公证", notes)
-        self.assertIn("No Developer ID signature", notes)
-        self.assertTrue(notes.endswith("本次更新\n\n- 合盖\n\nWhat changed\n\n- Timer"))
+        self.assertEqual(notes, "本次更新\n\n- 合盖\n\nWhat changed\n\n- Timer")
+
+    def test_notes_refresh(self):
+        info = {
+            "CFBundleIdentifier": "com.edward.continuum",
+            "CFBundleShortVersionString": "1.0.0",
+            "CFBundleVersion": "42",
+        }
+        url = f"https://github.com/{release.REPO}/releases/download/v1.0.0/Continuum-1.0.0-arm64.pkg"
+        feed = f"""<rss xmlns:sparkle="{release.NAMESPACE}"><channel>
+            <sparkle:bundleIdentifier>com.edward.continuum</sparkle:bundleIdentifier>
+            <item><sparkle:version>42</sparkle:version>
+              <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+              <description sparkle:format="plain-text">Old</description>
+              <enclosure url="{url}" length="3" sparkle:installationType="package" sparkle:edSignature="original"/>
+            </item></channel></rss>""".encode()
+        for bad in (feed.replace(b"42", b"41"), feed.replace(b"arm64", b"other")):
+            with self.assertRaises(SystemExit):
+                release.current_release_item(bad, info)
+
+        asset = {"browser_download_url": url, "digest": "invalid"}
+        latest = {"id": 7, "tag_name": "v1.0.0", "assets": [asset], "body": "Old"}
+        changes = "## 本次更新\n\n- A & B"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            current = root / release.FEED
+            current.parent.mkdir()
+            current.write_bytes(feed)
+            with (
+                patch.dict(os.environ, GITHUB_SHA="head"),
+                patch.object(release, "ROOT", root),
+                patch.object(release, "OUT", root),
+                patch.object(release, "output", return_value="head"),
+                patch.object(release, "run_signer") as sign,
+                patch.object(release, "check_package"),
+                patch.object(release, "api") as api,
+                patch.object(release, "promote_feed") as promote,
+                patch.object(
+                    release, "download", lambda _, path: path.write_bytes(b"pkg")
+                ),
+            ):
+                release.refresh_notes(info, changes, "test", publish=False)
+                api.assert_not_called()
+                api.return_value = latest
+                with self.assertRaisesRegex(SystemExit, "package differs"):
+                    release.refresh_notes(info, changes, "test", publish=True)
+                promote.assert_not_called()
+                api.assert_called_once_with("releases/latest")
+                asset["digest"] = "sha256:" + hashlib.sha256(b"pkg").hexdigest()
+                api.side_effect = [latest, {"sha": "head"}, {"body": changes}]
+                release.refresh_notes(info, changes, "test", publish=True)
+                api.assert_called_with(
+                    "releases/7", "--method", "PATCH", "-f", "body=" + changes
+                )
+                self.assertEqual(sign.call_args.args[-1], "original")
+                promote.assert_called_once()
+                head, tag, updated = promote.call_args.args
+                self.assertEqual((head, tag), ("head", "v1.0.0"))
+                before, old, _ = release.current_release_item(feed, info)
+                after, new, _ = release.current_release_item(updated, info)
+                self.assertEqual(new.text, "本次更新\n\n- A & B")
+                old.text = new.text
+                self.assertEqual(
+                    release.ET.tostring(before), release.ET.tostring(after)
+                )
+                self.assertEqual(current.read_bytes(), feed)
 
     def test_upgrade_guards(self):
         info = plistlib.loads((release.ROOT / "packaging/Info.plist").read_bytes())

@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       sparkle:
-        description: 同时发布未公证 PKG 并更新 Sparkle 清单
+        description: 发布完整 PKG 并更新 Sparkle 清单
         type: boolean
         default: true
+      notes_only:
+        description: 仅更新当前 Release 和 Sparkle 的版本说明，保留已发布的附件
+        type: boolean
+        default: false
       dry_run:
         description: 只构建和验证，不发布
         type: boolean
@@ -67,11 +71,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Build and verify the app, helper, PKG and DMG
+        if: ${{ !inputs.notes_only }}
         run: make github-dmg
+      - name: Resolve the pinned Sparkle tools without building a package
+        if: inputs.notes_only
+        run: swift package resolve
       - name: Sign, publish and verify the Release, then update Sparkle
         env:
           GH_TOKEN: ${{ !inputs.dry_run && github.token || '' }}
           SPARKLE_PRIVATE_KEY: ${{ inputs.sparkle && secrets.SPARKLE_PRIVATE_KEY || '' }}
         run: |
-          python3 -B scripts/github_release.py ${{ inputs.sparkle && '--sparkle' || '' }} ${{ !inputs.dry_run && '--publish' || '' }}
+          python3 -B scripts/github_release.py \
+            ${{ inputs.sparkle && '--sparkle' || '' }} \
+            ${{ inputs.notes_only && '--notes-only' || '' }} \
+            ${{ !inputs.dry_run && '--publish' || '' }}
           cat build/github/notes.md >> "$GITHUB_STEP_SUMMARY"
