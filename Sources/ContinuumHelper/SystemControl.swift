@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct CommandResult {
     let status: Int32
@@ -6,7 +7,29 @@ struct CommandResult {
     let error: String
 }
 enum SystemCommand {
-    static func run(_ executable: String, _ arguments: [String]) -> CommandResult {
+    /// Drain both pipes while the child runs. Waiting for exit first deadlocks
+    /// once a pipe fills. Never parse partial or unexpectedly large output.
+    private static func drain(_ pipe: Pipe, readers: DispatchGroup) -> OSAllocatedUnfairLock<Data?> {
+        let result = OSAllocatedUnfairLock<Data?>(initialState: nil)
+        let handle = pipe.fileHandleForReading
+        DispatchQueue.global(qos: .utility).async(group: readers) {
+            defer { try? handle.close() }
+            var data = Data()
+            do {
+                while let chunk = try handle.read(upToCount: 16_384), !chunk.isEmpty {
+                    guard data.count + chunk.count <= 256 * 1024 else { return }
+                    data.append(chunk)
+                }
+                result.withLock { [data] in $0 = data }
+            } catch {
+                // A failed read leaves nil, distinct from a successful empty stream.
+            }
+        }
+        return result
+    }
+
+    static func run(_ executable: String, _ arguments: [String],
+                    timeout: DispatchTimeInterval = .seconds(3)) -> CommandResult {
         let process = Process()
         let output = Pipe()
         let error = Pipe()
@@ -18,18 +41,24 @@ enum SystemCommand {
         process.terminationHandler = { _ in finished.signal() }
         do {
             try process.run()
-            if finished.wait(timeout: .now() + 3) == .timedOut {
-                if process.isRunning { process.terminate() }
-                return CommandResult(status: -1, output: "", error: "系统电源命令超时。")
-            }
         } catch {
             return CommandResult(status: -1, output: "", error: error.localizedDescription)
         }
-        return CommandResult(
-            status: process.terminationStatus,
-            output: String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self),
-            error: String(decoding: error.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        )
+        let deadline = DispatchTime.now() + timeout
+        let readers = DispatchGroup()
+        let stdout = drain(output, readers: readers)
+        let stderr = drain(error, readers: readers)
+        if finished.wait(timeout: deadline) == .timedOut {
+            if process.isRunning { process.terminate() }
+            _ = finished.wait(timeout: .now() + .milliseconds(250))
+            return CommandResult(status: -1, output: "", error: "系统电源命令超时。")
+        }
+        guard readers.wait(timeout: deadline) == .success,
+              let out = stdout.withLock({ $0 }), let err = stderr.withLock({ $0 }) else {
+            return CommandResult(status: -1, output: "", error: "未能完整读取系统电源命令的结果。")
+        }
+        return CommandResult(status: process.terminationStatus, output: String(decoding: out, as: UTF8.self),
+                             error: String(decoding: err, as: UTF8.self))
     }
 }
 

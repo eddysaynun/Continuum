@@ -23,6 +23,9 @@ struct IntegrationChecks {
         try checkEvents()
         checkReminders()
         checkTrends()
+        checkCommandPipes()
+        try checkConcurrentCommands()
+        checkLongRunningProtection()
         checkXPC()
         print("Continuum integration checks passed")
     }
