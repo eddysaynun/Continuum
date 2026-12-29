@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var statusUpdates: AnyCancellable?
@@ -50,12 +50,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard notification.object as? NSWindow === detailsWindow, !settingsVisible else { return }
-        NSApplication.shared.setActivationPolicy(.accessory)
+        guard notification.object as? NSWindow === detailsWindow else { return }
+        AppModel.shared.setVisible(.details, false)
+        if !settingsVisible { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        AppModel.shared.setVisible(.details, false)
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        AppModel.shared.setVisible(.details, true)
+    }
+
+    func popoverWillShow(_ notification: Notification) {
+        AppModel.shared.setVisible(.popover, true)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        AppModel.shared.setVisible(.popover, false)
     }
 
     func setSettingsVisible(_ visible: Bool) {
         settingsVisible = visible
+        AppModel.shared.setVisible(.settings, visible)
         if visible {
             NSApp.setActivationPolicy(.regular)
         } else if detailsWindow?.isVisible != true && detailsWindow?.isMiniaturized != true {
@@ -82,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 guard size.height > 0, self?.popover.contentSize != size else { return }
                 self?.popover.contentSize = size
             }
+        popover.delegate = self
         popover.behavior = .transient
         popover.animates = true
         let controller = NSHostingController(rootView: content)
@@ -107,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let button = statusItem?.button else { return }
         if let event = NSApp.currentEvent, event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
             popover.performClose(nil)
+            AppModel.shared.setVisible(.quickMenu, true)
+            defer { AppModel.shared.setVisible(.quickMenu, false) }
             let menu = quickSessionMenu(model: .shared) { [weak self] in self?.showDetails() }
             let anchor = NSPoint(x: button.bounds.minX, y: button.isFlipped ? button.bounds.maxY : button.bounds.minY)
             menu.popUp(positioning: nil, at: anchor, in: button)
@@ -128,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showDetails() {
+        AppModel.shared.setVisible(.details, true)
         popover.performClose(nil)
         if detailsWindow == nil {
             let controller = NSHostingController(rootView: DetailWindow(model: .shared))

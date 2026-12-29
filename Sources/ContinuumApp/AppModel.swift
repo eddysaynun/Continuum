@@ -26,6 +26,12 @@ final class AppModel: ObservableObject {
         self?.snapshot.mayPreventSleep ?? true
     }
 
+    enum Surface { case details, settings, popover, quickMenu }
+    enum PollRate: TimeInterval { case live = 3, idle = 6 }
+
+    private let monitor: Bool
+    private var visibleSurfaces: Set<Surface> = []
+    private(set) var pollRate: PollRate = .live
     private var polling: AnyCancellable?
     private let defaults: UserDefaults
     private let loginItems: LoginItemManager
@@ -40,6 +46,7 @@ final class AppModel: ObservableObject {
 
     init(monitor: Bool = true, defaults: UserDefaults = .standard, loginItems: LoginItemManager = .current,
          makeChannel: @escaping () -> HelperChannel) {
+        self.monitor = monitor
         self.loginItems = loginItems
         launchAtLogin = loginItems.isEnabled
         self.defaults = defaults
@@ -47,10 +54,41 @@ final class AppModel: ObservableObject {
         menuDisplay = defaults.string(forKey: "menuBarDisplay").flatMap(MenuBarDisplay.init) ?? .icon
         self.makeChannel = makeChannel
         guard monitor else { return }
+        schedule(.live)
         refresh()
-        polling = Timer.publish(every: 3, tolerance: 0.4, on: .main, in: .common)
+    }
+
+    private func schedule(_ rate: PollRate) {
+        guard pollRate != rate || polling == nil else { return }
+        pollRate = rate
+        guard monitor else { return }
+        polling = Timer.publish(every: rate.rawValue, tolerance: 0.4, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.refresh() }
+    }
+
+    // Switch to a longer interval only after receiving a reading. Resetting a
+    // timer on window close could leave a gap in the one-hour trend.
+    private func scheduleAfterReply() {
+        let idle = visibleSurfaces.isEmpty && menuDisplay != .temperature &&
+            snapshot.helperConnected && !snapshot.keepAwakeEnabled && !snapshot.needsAttention &&
+            !updates.waitingForSleep
+        schedule(idle ? .idle : .live)
+    }
+
+    private func resumeLiveReadings() {
+        guard pollRate == .idle else { return }
+        schedule(.live)
+        refresh()
+    }
+
+    func setVisible(_ surface: Surface, _ visible: Bool) {
+        if visible {
+            visibleSurfaces.insert(surface)
+            resumeLiveReadings()
+        } else {
+            visibleSurfaces.remove(surface)
+        }
     }
 
     var canConfigure: Bool { snapshot.helperConnected && !commandPending }
@@ -84,6 +122,7 @@ final class AppModel: ObservableObject {
     func refresh(at now: ContinuousClock.Instant = .now) {
         if let requestedAt {
             // A hung helper must not leave old sensor values on screen indefinitely.
+            schedule(.live)
             guard now - requestedAt >= .seconds(8) else { return }
             disconnect(.timeout)
         }
@@ -158,6 +197,7 @@ final class AppModel: ObservableObject {
     func setMenuDisplay(_ display: MenuBarDisplay) {
         defaults.set(display.rawValue, forKey: "menuBarDisplay")
         menuDisplay = display
+        if display == .temperature { resumeLiveReadings() }
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -195,7 +235,10 @@ final class AppModel: ObservableObject {
         sequence &+= 1
         let id = sequence
         requestedAt = now
-        if request != .snapshot { commandPending = true }
+        if request != .snapshot {
+            schedule(.live)
+            commandPending = true
+        }
         let revision = request == .snapshot || request == .inspectStatus ? nil : snapshot.controlRevision
         connection?.send(request, revision: revision) { [weak self] response in
             guard let self, self.sequence == id, self.requestedAt != nil else { return }
@@ -221,6 +264,7 @@ final class AppModel: ObservableObject {
             self.quitCompletion = nil
             let updating = self.updates.waitingForSleep
             self.updates.resumeIfSafe()
+            self.scheduleAfterReply()
             // Once handed to Sparkle, it owns app termination and relaunch.
             if let finishQuit, !updating || self.updates.waitingForSleep {
                 finishQuit(response.error == nil && self.hasConfirmedSleep && self.snapshot.safetyReason == nil)
@@ -229,6 +273,7 @@ final class AppModel: ObservableObject {
     }
 
     private func disconnect(_ issue: ConnectionIssue) {
+        schedule(.live)
         let finishQuit = quitCompletion
         quitCompletion = nil
         defer { finishQuit?(false) }

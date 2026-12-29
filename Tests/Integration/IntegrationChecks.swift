@@ -11,6 +11,7 @@ struct IntegrationChecks {
         try checkCatalogs()
         try checkLoginItem()
         checkClient()
+        checkPolling()
         checkWake()
         checkDiagnostics()
         try checkProtection()
@@ -75,6 +76,69 @@ struct IntegrationChecks {
         channel.reply(sample)
         precondition(model.snapshot.keepAwakeEnabled && model.canConfigure)
         print("Wake refresh, stale poll and in-flight command checks passed")
+    }
+
+    @MainActor static func checkPolling() {
+        let suite = "com.edward.continuum.polling." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let channel = TestChannel()
+        let next = TestChannel()
+        var channels = [channel, next]
+        let model = AppModel(monitor: false, defaults: defaults) { channels.removeFirst() }
+        let idle = RuntimeSnapshot(batteryPercent: 80, hottestTemperature: 40, helperConnected: true)
+        let clock = ContinuousClock.now
+        var seconds = 0
+        func poll(_ snapshot: RuntimeSnapshot) {
+            seconds += Int(model.pollRate.rawValue)
+            model.refresh(at: clock + .seconds(seconds))
+            var reading = snapshot
+            reading.sampledAt = Date(timeIntervalSinceReferenceDate: Double(seconds))
+            channel.reply(reading)
+        }
+        poll(idle)
+        precondition(model.pollRate == .idle)
+        for _ in 1...600 { poll(idle) }
+        let hour = model.history.trend(for: .temperature, range: .hour)!
+        precondition(seconds == 3603 && hour.points.count == 601 && hour.points.last?.segment == 1)
+        precondition(hour.point(near: hour.points[0].date.addingTimeInterval(3)) != nil)
+        for surface in [AppModel.Surface.details, .popover, .quickMenu] {
+            let count = channel.requests.count
+            model.setVisible(surface, true)
+            model.setVisible(.settings, true)
+            precondition(model.pollRate == .live && channel.requests.count == count + 1)
+            channel.reply(idle)
+            model.setVisible(surface, false)
+            poll(idle)
+            precondition(model.pollRate == .live, "settings still visible")
+            model.setVisible(.settings, false)
+            poll(idle)
+            precondition(model.pollRate == .idle)
+        }
+        model.setMenuDisplay(.temperature)
+        channel.reply(idle)
+        precondition(model.pollRate == .live)
+        model.setMenuDisplay(.remaining)
+        poll(idle)
+        precondition(model.pollRate == .idle)
+        model.setKeepAwake(true)
+        precondition(model.pollRate == .live && channel.requests.last == .setKeepAwake(true))
+        var active = idle
+        active.keepAwakeEnabled = true
+        channel.reply(active)
+        precondition(model.pollRate == .live)
+        var recovery = idle
+        recovery.sleepRecoveryPending = true
+        poll(recovery)
+        precondition(model.pollRate == .live)
+        poll(idle)
+        precondition(model.pollRate == .idle)
+        model.refresh(at: clock)
+        model.refresh(at: clock + .seconds(6))
+        precondition(model.pollRate == .live && !channel.invalidated)
+        model.refresh(at: clock + .seconds(9))
+        precondition(channel.invalidated && model.connectionIssue == .timeout && next.requests == [.snapshot])
+        print("Menu-only polling, visible windows, protection and stalled reply checks passed")
     }
 
     @MainActor static func checkClient() {
