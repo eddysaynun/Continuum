@@ -57,12 +57,12 @@ Continuum 可长期保留在 macOS 顶部菜单栏：
 
 ### 从 DMG 安装
 
-[下载 Continuum 0.3.3（Apple Silicon）](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg) · [SHA-256 文件](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg.sha256) · [发布说明](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.3)
+[下载 Continuum 0.3.4（Apple Silicon）](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg) · [SHA-256 文件](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg.sha256) · [发布说明](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.4)
 
 > [!WARNING]
 > 此版本的安装包没有 Developer ID 签名，未经 Apple 公证。安装会以管理员权限注册后台服务。校验和可检查下载文件是否一致，无法验证开发者身份。仅在信任来源并理解风险时继续。
 
-1. 下载上面的两个文件，在下载目录运行 `shasum -a 256 -c Continuum-0.3.3-arm64.dmg.sha256`，确认输出为 `OK`。
+1. 下载上面的两个文件，在下载目录运行 `shasum -a 256 -c Continuum-0.3.4-arm64.dmg.sha256`，确认输出为 `OK`。
 2. 保持屏幕打开，双击 DMG 中的 PKG，按系统安装器提示授权。升级前先关闭盒盖模式，无需卸载。
 3. 如果 macOS 提示无法验证开发者，请先确认来源。确信文件可信且未被篡改时，可以按 [Apple 安全说明](https://support.apple.com/zh-cn/102445) 在“系统设置 → 隐私与安全性”中为该安装包选择“仍要打开”。请保留 Gatekeeper。校验失败、文件损坏或出现恶意软件警告时请停止安装。
 4. 从“应用程序”打开 Continuum。确认主窗口显示“已就绪”且传感器读数正常，再按需开启盒盖模式。按 `⌘,` 可打开设置。
@@ -88,7 +88,7 @@ make install
 
 在菜单栏选择 **打开详情 → … → 检查更新**。开启 **自动更新** 后，Sparkle 在应用运行时约每 24 小时检查一次，在后台下载符合条件的完整 PKG。此选项默认关闭，旧版仅开启定期检查的用户需要重新开启。**版本记录** 会显示当前版本并打开 GitHub Releases。
 
-手动检查时，确认更新后才会下载。Sparkle 验证更新清单和安装包签名，安装时仍需 macOS 管理员授权。启用盒盖模式时会暂缓更新。0.3.3 仅通过 GitHub Releases 提供手动下载，未推送至 Sparkle 更新清单。旧版用户需要先手动升级到内置 Sparkle 的版本。
+手动检查时，确认更新后才会下载。Sparkle 验证更新清单和安装包签名，安装时仍需 macOS 管理员授权。启用盒盖模式时会暂缓更新。从 0.3.4（构建 14）开始，已内置 Sparkle 的版本可在应用内升级。未内置 Sparkle 的旧版需先通过 DMG 手动升级一次。
 
 更新前请保持屏幕打开，关闭盒盖模式，等待依赖持续运行的任务完成。更新会恢复系统正常休眠。**无需先卸载**，卸载会删除设置。
 

@@ -26,7 +26,7 @@
 
 ## GitHub Release 流水线
 
-1. 在 `packaging/Info.plist` 递增版本号和构建号，写好 `docs/releases/<版本号>.md` 的中英文变更说明，更新两份 README 的版本和下载链接，提交到 `main`。Sparkle 比较的是构建号。0.3.4 的本机实测已使用构建 13，下一次公开构建请使用 14 或更大值。
+1. 在 `packaging/Info.plist` 递增版本号和构建号，写好 `docs/releases/<版本号>.md` 的中英文变更说明，更新两份 README 的版本和下载链接，提交到 `main`。Sparkle 比较的是构建号。新构建号必须高于已发布的版本及待升级的测试版本。例如，0.3.4 的本机测试版为构建 13，公开版为构建 14。
 2. 打开 [Actions → Release](https://github.com/eddysaynun/Continuum/actions/workflows/release.yml)，选择 `main`。普通推送只运行 CI。
 3. 保持 `sparkle` 勾选，点击 **Run workflow**，发布 DMG、校验文件和完整 PKG，并更新签名清单。取消勾选只发布 DMG 和校验文件。勾选 `dry_run` 时不创建 Release、标签或清单提交，开启 Sparkle 时会验证现有清单并用随机数据测试签名。
 

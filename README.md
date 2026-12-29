@@ -57,12 +57,12 @@ Continuum runs on Apple Silicon MacBooks with macOS 15 or later. Hardware testin
 
 ### Install from a DMG
 
-[Download Continuum 0.3.3 for Apple Silicon](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg) · [SHA-256 file](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg.sha256) · [Release notes](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.3)
+[Download Continuum 0.3.4 for Apple Silicon](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg) · [SHA-256 file](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg.sha256) · [Release notes](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.4)
 
 > [!WARNING]
 > The installer has no Developer ID signature or Apple notarization. It requires administrator approval to register a privileged service. A checksum verifies file consistency only. Proceed only if you trust the source and understand the risk.
 
-1. Download both files above. In the download directory, run `shasum -a 256 -c Continuum-0.3.3-arm64.dmg.sha256` and check for `OK`.
+1. Download both files above. In the download directory, run `shasum -a 256 -c Continuum-0.3.4-arm64.dmg.sha256` and check for `OK`.
 2. Keep the lid open. Open the DMG, double-click the PKG, and authorize the macOS Installer. For upgrades, turn off Keep Awake first and leave the previous version installed.
 3. If macOS cannot verify the developer, confirm the source. Only if you trust the file and are sure it is intact, follow [Apple’s guidance](https://support.apple.com/en-us/102445) to select **System Settings → Privacy & Security → Open Anyway** for this installer. Keep Gatekeeper enabled. Stop if verification fails or macOS warns about malware or damage.
 4. Open Continuum from Applications. Check that the main window shows “已就绪” (Ready) and valid sensor readings before enabling Keep Awake. Press `⌘,` to open Settings.
@@ -88,7 +88,7 @@ Enter your administrator password when prompted. Continuum opens its main window
 
 Choose **打开详情 → … → 检查更新** to check manually. Enable **自动更新** to let Sparkle check about every 24 hours while the app runs and download eligible updates in the background. This is off by default. If you previously enabled checks only, opt in again to allow downloads. **版本记录** shows the current version and opens GitHub Releases.
 
-Manual checks ask before downloading the complete PKG. Sparkle verifies the signed feed and package. macOS still requires administrator authorization for installation. Keep Awake delays updates. Version 0.3.3 is available for manual download on GitHub Releases only. It is absent from the Sparkle feed. Earlier builds need one manual upgrade to a version with Sparkle.
+Manual checks ask before downloading the complete PKG. Sparkle verifies the signed feed and package. macOS still requires administrator authorization for installation. Keep Awake delays updates. Version 0.3.4 (build 14) is the first release available through the Sparkle feed. If your version does not include Sparkle, install the DMG once to enable in-app updates.
 
 Keep the lid open, turn off Keep Awake, and finish tasks that require uninterrupted operation. Updating restores normal sleep. **Skip uninstallation** to preserve your settings.
 
