@@ -22,8 +22,8 @@ final class XPCChannel: HelperChannel {
     init(connection: NSXPCConnection) {
         self.connection = connection
         connection.remoteObjectInterface = NSXPCInterface(with: ContinuumHelperProtocol.self)
-        connection.interruptionHandler = { [weak self] in Task { @MainActor in self?.disconnected?() } }
-        connection.invalidationHandler = { [weak self] in Task { @MainActor in self?.disconnected?() } }
+        connection.interruptionHandler = { @Sendable [weak self] in Task { @MainActor in self?.disconnected?() } }
+        connection.invalidationHandler = { @Sendable [weak self] in Task { @MainActor in self?.disconnected?() } }
         connection.activate()
     }
 
@@ -40,7 +40,9 @@ final class XPCChannel: HelperChannel {
             reply(nil)
             return
         }
-        guard let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in
+        // XPC calls this block on its own queue. Inheriting the main actor here
+        // would trap before the callback can hand the failure back to the UI.
+        guard let proxy = connection.remoteObjectProxyWithErrorHandler({ @Sendable _ in
             Task { @MainActor in reply(nil) }
         }) as? ContinuumHelperProtocol else {
             reply(nil)

@@ -1,6 +1,12 @@
 import ContinuumCore
 import Foundation
 
+private final class UnavailableService: NSObject, NSXPCListenerDelegate {
+    func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
+        false
+    }
+}
+
 /// Anonymous, in-process endpoint. No launchd job, installed app or privileged service is contacted.
 private final class InMemoryService: NSObject, NSXPCListenerDelegate {
     let runtime: HelperRuntime
@@ -36,11 +42,26 @@ extension IntegrationChecks {
             }
         }
 
+        // Exercise Foundation's asynchronous error handler, not a synchronous fake reply.
+        let unavailable = UnavailableService()
+        let rejected = NSXPCListener.anonymous()
+        rejected.delegate = unavailable
+        rejected.resume()
+        defer { rejected.invalidate(); withExtendedLifetime(unavailable) {} }
         let initial = XPCChannel(connection: NSXPCConnection(listenerEndpoint: listener.endpoint))
-        let model = AppModel(monitor: false) { initial }
+        var firstConnection = true
+        let model = AppModel(monitor: false) {
+            guard firstConnection else { return initial }
+            firstConnection = false
+            return XPCChannel(connection: NSXPCConnection(listenerEndpoint: rejected.endpoint))
+        }
         model.refresh()
+        wait { model.connectionFailed }
+        precondition(!model.snapshot.helperConnected && !model.canConfigure && !model.commandPending)
+        model.reconnect()
         wait { model.canConfigure }
-        precondition(model.snapshot.helperConnected && model.snapshot.events == [])
+        precondition(!model.connectionFailed && model.snapshot.helperConnected && model.snapshot.events == [])
+        print("Rejected XPC connection and recovery passed")
         model.setDuration(.fifteenMinutes)
         wait { model.canConfigure }
         model.setRequiresAC(true)
