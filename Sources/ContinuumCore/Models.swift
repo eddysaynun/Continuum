@@ -62,6 +62,9 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var fanRPM: Int?
     public var thermalLimit: Double
     public var safetyReason: String?
+    public var sleepRecoveryPending: Bool?
+    public var stateSaveFailed: Bool?
+    public var mayPreventSleep: Bool { keepAwakeEnabled || sleepRecoveryPending == true }
     public var helperConnected: Bool
     public var restoreAfterReboot: Bool
     public var fanControlAvailable: Bool

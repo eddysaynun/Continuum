@@ -18,8 +18,8 @@ public struct SensorSample: Equatable, Sendable {
     public let hottestTemperature: Double?
 
     public init(batteryPercent: Double?, hottestTemperature: Double?) {
-        self.batteryPercent = batteryPercent
-        self.hottestTemperature = hottestTemperature
+        self.batteryPercent = batteryPercent.flatMap { (0...100).contains($0) ? $0 : nil }
+        self.hottestTemperature = hottestTemperature.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     }
 }
 
@@ -43,7 +43,8 @@ public struct SafetyController: Equatable, Sendable {
     }
 
     public static func clampedThermalLimit(_ value: Double) -> Double {
-        min(max(value, minimumThermalLimit), maximumThermalLimit)
+        guard value.isFinite else { return 85 }
+        return min(max(value, minimumThermalLimit), maximumThermalLimit)
     }
 
     public mutating func setThermalLimit(_ value: Double) {
@@ -51,7 +52,7 @@ public struct SafetyController: Equatable, Sendable {
     }
 
     public mutating func requestEnable(at time: TimeInterval) -> SafetyAction {
-        guard latchedReason == nil else { return .none }
+        guard !keepAwakeRequested, latchedReason == nil else { return .none }
         keepAwakeRequested = true
         monitoringStartedAt = time
         lastBatteryAt = nil
@@ -60,6 +61,7 @@ public struct SafetyController: Equatable, Sendable {
     }
 
     public mutating func requestDisable() -> SafetyAction {
+        guard keepAwakeRequested else { return .none }
         keepAwakeRequested = false
         monitoringStartedAt = nil
         return .restoreOriginalSleepState
@@ -110,7 +112,8 @@ public enum BootPolicy {
         restoreAfterReboot: Bool,
         currentSleepDisabled: Bool
     ) -> Bool {
-        guard wasActive else { return false }
+        guard wasActive, !savedBootID.isEmpty, !currentBootID.isEmpty,
+              savedBootID != "unknown", currentBootID != "unknown" else { return false }
         return savedBootID == currentBootID ? currentSleepDisabled : restoreAfterReboot
     }
 }

@@ -109,7 +109,7 @@ struct MenuPopover: View {
     }
 
     private var canEnableKeepAwake: Bool {
-        model.canConfigure && model.snapshot.safetyReason == nil
+        model.canConfigure && model.snapshot.safetyReason == nil && model.snapshot.sleepRecoveryPending != true
     }
 
     private var temperatureText: String {
@@ -181,7 +181,7 @@ private struct IdentityHeader<Trailing: View>: View {
                 Text("Continuum").font(.system(.body, weight: .medium))
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(snapshot.helperConnected ? Color.green : Color.secondary)
+                        .fill(snapshot.safetyReason != nil || snapshot.sleepRecoveryPending == true ? Color.orange : snapshot.helperConnected ? Color.green : Color.secondary)
                         .frame(width: 6, height: 6)
                     Text(statusText)
                         .lineLimit(1)
@@ -196,6 +196,8 @@ private struct IdentityHeader<Trailing: View>: View {
 
     private var statusText: String {
         guard snapshot.helperConnected else { return "保护服务未连接" }
+        if snapshot.sleepRecoveryPending == true { return "休眠恢复中" }
+        if snapshot.safetyReason != nil { return "保护事件待确认" }
         if snapshot.keepAwakeEnabled {
             guard detailed else { return "保护已启用" }
             let temperature = snapshot.hottestTemperature.map { String(format: "%.0f°C", $0) } ?? "—"
@@ -385,7 +387,7 @@ private struct LidModeCard: View {
                     )
                 )
                 .labelsHidden()
-                .disabled(!model.canConfigure || model.snapshot.safetyReason != nil)
+                .disabled(!model.canConfigure || model.snapshot.safetyReason != nil || model.snapshot.sleepRecoveryPending == true)
                 .accessibilityLabel("盒盖模式")
             }
             HStack(spacing: 8) {
@@ -521,7 +523,20 @@ private struct StatusBanners: View {
             .padding(11)
             .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
         }
-        if let reason = model.snapshot.safetyReason {
+        if model.snapshot.stateSaveFailed == true {
+            Label("状态保存失败，正在重试", systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(.orange)
+        }
+        if model.snapshot.sleepRecoveryPending == true {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.red)
+                Text("尚未确认休眠已恢复，请保持屏幕打开。").font(.callout)
+                Spacer()
+                Button("重试") { model.setKeepAwake(false) }.disabled(!model.canConfigure)
+            }
+            .padding(11)
+            .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        } else if let reason = model.snapshot.safetyReason {
             HStack(spacing: 10) {
                 Image(systemName: "shield.lefthalf.filled")
                 VStack(alignment: .leading, spacing: 2) {

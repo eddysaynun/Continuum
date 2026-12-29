@@ -3,6 +3,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/ps/IOPowerSources.h>
 #include <IOKit/ps/IOPSKeys.h>
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -69,12 +70,15 @@ int continuum_read_temperatures(ContinuumTemperatureReading *readings, size_t ca
 
         double value = IOHIDEventGetFloatValue(event, kTemperatureEventField);
         CFRelease(event);
-        if (value <= 0) continue;
+        if (!isfinite(value) || value <= 0) continue;
 
         CFStringRef product = (CFStringRef)IOHIDServiceClientCopyProperty(service, CFSTR("Product"));
         char name[64] = "Unknown sensor";
         if (product != NULL) {
-            CFStringGetCString(product, name, sizeof(name), kCFStringEncodingUTF8);
+            if (CFGetTypeID(product) == CFStringGetTypeID() &&
+                !CFStringGetCString(product, name, sizeof(name), kCFStringEncodingUTF8)) {
+                strcpy(name, "Unknown sensor");
+            }
             CFRelease(product);
         }
 
@@ -110,19 +114,27 @@ int continuum_read_power(ContinuumPowerReading *reading) {
         CFDictionaryRef description = IOPSGetPowerSourceDescription(info, source);
         if (description == NULL) continue;
 
+        // Ignore external UPS units and accessories listed alongside the Mac battery.
+        CFTypeRef type = CFDictionaryGetValue(description, CFSTR(kIOPSTypeKey));
+        if (type == NULL || !CFEqual(type, CFSTR(kIOPSInternalBatteryType))) continue;
         CFNumberRef currentValue = CFDictionaryGetValue(description, CFSTR(kIOPSCurrentCapacityKey));
         CFNumberRef maxValue = CFDictionaryGetValue(description, CFSTR(kIOPSMaxCapacityKey));
         CFStringRef powerState = CFDictionaryGetValue(description, CFSTR(kIOPSPowerSourceStateKey));
         double current = 0;
         double maximum = 0;
-        if (currentValue == NULL || maxValue == NULL ||
+        if (currentValue == NULL || maxValue == NULL || powerState == NULL ||
+            CFGetTypeID(currentValue) != CFNumberGetTypeID() ||
+            CFGetTypeID(maxValue) != CFNumberGetTypeID() ||
+            (!CFEqual(powerState, CFSTR(kIOPSACPowerValue)) &&
+             !CFEqual(powerState, CFSTR(kIOPSBatteryPowerValue))) ||
             !CFNumberGetValue(currentValue, kCFNumberDoubleType, &current) ||
-            !CFNumberGetValue(maxValue, kCFNumberDoubleType, &maximum) || maximum <= 0) {
+            !CFNumberGetValue(maxValue, kCFNumberDoubleType, &maximum) ||
+            !isfinite(current) || !isfinite(maximum) || maximum <= 0 || current < 0 || current > maximum) {
             continue;
         }
 
-        reading->percent = current * 100.0 / maximum;
-        reading->on_ac_power = powerState != NULL && CFEqual(powerState, CFSTR(kIOPSACPowerValue));
+        reading->percent = current / maximum * 100.0;
+        reading->on_ac_power = CFEqual(powerState, CFSTR(kIOPSACPowerValue));
         result = 0;
         break;
     }

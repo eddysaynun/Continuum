@@ -71,13 +71,21 @@ final class SMCFanReader {
     deinit { IOServiceClose(connection) }
 
     func currentRPM() throws -> Int {
-        let count = Int(try number(for: "FNum"))
-        guard count > 0 else { throw SMCFanReaderError.unavailable }
-        return try (0..<count).map { Int(try number(for: "F\($0)Ac").rounded()) }.max() ?? 0
+        let count = try number(for: "FNum")
+        guard (1...10).contains(count), count == count.rounded() else { throw SMCFanReaderError.unavailable }
+        return try (0..<Int(count)).map { index in
+            let rpm = try number(for: "F\(index)Ac")
+            guard (0...100_000).contains(rpm) else { throw SMCFanReaderError.unavailable }
+            return Int(rpm.rounded())
+        }.max() ?? 0
     }
 
     private func number(for key: String) throws -> Double {
         let value = try read(key)
+        let sizes = ["ui8 ": 1, "ui16": 2, "ui32": 4, "fpe2": 2, "flt ": 4]
+        guard let size = sizes[value.type], value.bytes.count >= size else {
+            throw SMCFanReaderError.unreadable(key)
+        }
         switch value.type {
         case "ui8 ": return Double(value.bytes[0])
         case "ui16": return Double(UInt16(value.bytes[0]) << 8 | UInt16(value.bytes[1]))
@@ -86,7 +94,6 @@ final class SMCFanReader {
                           UInt32(value.bytes[2]) << 8 | UInt32(value.bytes[3]))
         case "fpe2": return Double((Int(value.bytes[0]) << 6) + (Int(value.bytes[1]) >> 2))
         case "flt ":
-            guard value.bytes.count >= 4 else { throw SMCFanReaderError.unreadable(key) }
             return Double(value.bytes.withUnsafeBytes { $0.loadUnaligned(as: Float.self) })
         default: throw SMCFanReaderError.unreadable("\(key) type \(value.type.debugDescription)")
         }
@@ -99,7 +106,7 @@ final class SMCFanReader {
         input.key = key.utf8.reduce(0) { $0 << 8 | UInt32($1) }
         input.command = 9
         let infoResult = call(&input, &output)
-        guard infoResult == kIOReturnSuccess else {
+        guard infoResult == kIOReturnSuccess, output.result == 0 else {
             throw SMCFanReaderError.unreadable("\(key) info (\(infoResult))")
         }
 
@@ -108,7 +115,7 @@ final class SMCFanReader {
         input.keyInfo.dataSize = dataSize
         input.command = 5
         let readResult = call(&input, &output)
-        guard readResult == kIOReturnSuccess else {
+        guard readResult == kIOReturnSuccess, output.result == 0 else {
             throw SMCFanReaderError.unreadable("\(key) value (\(readResult))")
         }
         let type = String(bytes: [

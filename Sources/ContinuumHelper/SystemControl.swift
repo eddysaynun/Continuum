@@ -14,9 +14,14 @@ enum SystemCommand {
         process.arguments = arguments
         process.standardOutput = output
         process.standardError = error
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
         do {
             try process.run()
-            process.waitUntilExit()
+            if finished.wait(timeout: .now() + 3) == .timedOut {
+                if process.isRunning { process.terminate() }
+                return CommandResult(status: -1, output: "", error: "系统电源命令超时。")
+            }
         } catch {
             return CommandResult(status: -1, output: "", error: error.localizedDescription)
         }
@@ -36,8 +41,8 @@ enum SleepControlError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .command(let message): return message
-        case .unreadableState: return "Unable to read SleepDisabled from pmset."
-        case .verification(let expected): return "SleepDisabled did not become \(expected ? 1 : 0)."
+        case .unreadableState: return "无法读取系统休眠状态。"
+        case .verification(let expected): return expected ? "未能开启盒盖模式。" : "未能恢复系统休眠。"
         }
     }
 }
@@ -46,9 +51,13 @@ enum SleepControl {
     static func isDisabled() throws -> Bool {
         let result = SystemCommand.run("/usr/bin/pmset", ["-g"])
         guard result.status == 0 else { throw SleepControlError.command(result.error) }
-        for line in result.output.split(separator: "\n") {
+        return try parseDisabled(result.output)
+    }
+
+    static func parseDisabled(_ output: String) throws -> Bool {
+        for line in output.split(separator: "\n") {
             let fields = line.split(whereSeparator: \Character.isWhitespace)
-            if fields.first == "SleepDisabled", fields.count >= 2 {
+            if fields.first == "SleepDisabled", fields.count >= 2, fields[1] == "0" || fields[1] == "1" {
                 return fields[1] == "1"
             }
         }

@@ -13,7 +13,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var connectionFailed = false
 
     lazy var updates = UpdateController { [weak self] in
-        self?.snapshot.keepAwakeEnabled ?? true
+        self?.snapshot.mayPreventSleep ?? true
     }
 
     private let makeChannel: () -> HelperChannel
@@ -106,8 +106,10 @@ final class AppModel: ObservableObject {
         if !connectionFailed { connectionFailed = true }
         guard snapshot.helperConnected else { return }
         // Retain the last known active state for the update interlock, never stale measurements.
-        snapshot = RuntimeSnapshot(keepAwakeEnabled: snapshot.keepAwakeEnabled,
-                                   thermalLimit: snapshot.thermalLimit,
-                                   restoreAfterReboot: snapshot.restoreAfterReboot)
+        var offline = RuntimeSnapshot(keepAwakeEnabled: snapshot.keepAwakeEnabled,
+                                      thermalLimit: snapshot.thermalLimit,
+                                      restoreAfterReboot: snapshot.restoreAfterReboot)
+        offline.sleepRecoveryPending = snapshot.sleepRecoveryPending
+        snapshot = offline
     }
 }

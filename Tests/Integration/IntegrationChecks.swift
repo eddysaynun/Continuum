@@ -6,6 +6,7 @@ struct IntegrationChecks {
     @MainActor static func main() throws {
         try checkLoginItem()
         checkClient()
+        try checkProtection()
         print("Continuum integration checks passed")
     }
 

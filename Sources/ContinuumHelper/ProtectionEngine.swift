@@ -1,0 +1,262 @@
+import ContinuumCore
+import Foundation
+
+struct PersistedState: Codable {
+    var wasActive = false
+    var thermalLimit = 85.0
+    var restoreAfterReboot = false
+    var bootID = ""
+    var originalSleepDisabled = false
+    var latchedReason: SafetyReason?
+    // Optional so previously installed helpers' JSON still decodes.
+    var sleepRecoveryPending: Bool?
+}
+
+struct HardwareSample {
+    var sensors: SensorSample
+    var onACPower: Bool?
+    var fanRPM: Int?
+}
+
+protocol ProtectionIO: AnyObject {
+    var bootID: String { get }
+    var elapsed: TimeInterval { get }
+    func sample() -> HardwareSample
+    func isSleepDisabled() throws -> Bool
+    /// Returns only after verifying the new setting.
+    func setSleepDisabled(_ disabled: Bool) throws
+    func load() throws -> PersistedState?
+    func save(_ state: PersistedState) throws
+}
+
+/// All access is serialized by HelperRuntime. Only the helper owns protection state.
+final class ProtectionEngine {
+    private let io: ProtectionIO
+    private var state: PersistedState
+    private var safety: SafetyController
+    private var reading: HardwareSample
+    private var lastVerified: TimeInterval = 0
+    private var saveFailed = false
+
+    init(io: ProtectionIO) {
+        self.io = io
+        do {
+            state = try io.load() ?? PersistedState()
+        } catch {
+            // A damaged state file must never silently re-enable a previous session.
+            state = PersistedState(latchedReason: .stateVerificationFailed, sleepRecoveryPending: true)
+        }
+        safety = SafetyController(thermalLimit: state.thermalLimit, latchedReason: state.latchedReason)
+        state.thermalLimit = safety.thermalLimit
+        reading = io.sample()
+        reconcileAfterStart()
+    }
+
+    var snapshot: RuntimeSnapshot {
+        var result = RuntimeSnapshot(
+            keepAwakeEnabled: safety.keepAwakeRequested,
+            batteryPercent: reading.sensors.batteryPercent,
+            onACPower: reading.onACPower,
+            hottestTemperature: reading.sensors.hottestTemperature,
+            fanRPM: reading.fanRPM,
+            thermalLimit: safety.thermalLimit,
+            safetyReason: safety.latchedReason?.rawValue,
+            helperConnected: true,
+            restoreAfterReboot: state.restoreAfterReboot
+        )
+        result.sleepRecoveryPending = state.sleepRecoveryPending == true
+        result.stateSaveFailed = saveFailed
+        return result
+    }
+
+    func perform(_ request: HelperRequest) -> HelperResponse {
+        do {
+            try handle(request)
+            return HelperResponse(snapshot: snapshot)
+        } catch {
+            return HelperResponse(snapshot: snapshot, error: error.localizedDescription)
+        }
+    }
+
+    private func handle(_ request: HelperRequest) throws {
+        switch request {
+        case .snapshot:
+            // The timer owns sampling. Additional clients only read the cached sample.
+            break
+        case .setKeepAwake(true):
+            guard !safety.keepAwakeRequested else { return }
+            guard safety.latchedReason == nil, state.sleepRecoveryPending != true else {
+                throw RuntimeError("请先处理保护事件。")
+            }
+            reading = io.sample()
+            guard reading.sensors.batteryPercent != nil, reading.sensors.hottestTemperature != nil else {
+                throw RuntimeError("电量或温度暂时不可用。")
+            }
+            try enable(original: io.isSleepDisabled())
+        case .setKeepAwake(false):
+            if state.sleepRecoveryPending == true {
+                retryRecovery()
+            } else if safety.keepAwakeRequested {
+                try disable()
+            }
+        case .acknowledgeSafety:
+            guard state.sleepRecoveryPending != true else {
+                throw RuntimeError("尚未确认系统已恢复休眠。")
+            }
+            try saveChange { $0.latchedReason = nil }
+            safety.acknowledgeSafety()
+        case .setThermalLimit(let value):
+            guard (SafetyController.minimumThermalLimit...SafetyController.maximumThermalLimit).contains(value) else {
+                throw RuntimeError("温度阈值必须在 75–90°C 之间。")
+            }
+            try saveChange { $0.thermalLimit = value }
+            safety.setThermalLimit(value)
+            tick()
+        case .setRestoreAfterReboot(let enabled):
+            try saveChange { $0.restoreAfterReboot = enabled }
+        case .setFanMode(let mode, let rpm):
+            guard mode == .automatic, rpm == nil else { throw RuntimeError("风扇仅支持系统自动控制。") }
+        }
+    }
+
+    func tick() {
+        if state.sleepRecoveryPending == true {
+            retryRecovery()
+        } else if saveFailed {
+            persistCurrent()
+        }
+        reading = io.sample()
+        guard safety.keepAwakeRequested else { return }
+        let now = io.elapsed
+        if safety.ingest(reading.sensors, at: now) == .forceSleepEnabled {
+            forceRecovery(safety.latchedReason ?? .sensorUnavailable)
+        } else if now - lastVerified >= SafetyController.staleInterval {
+            // Do not fight an external change to the system setting.
+            guard (try? io.isSleepDisabled()) == true else {
+                forceRecovery(.stateVerificationFailed)
+                return
+            }
+            lastVerified = now
+        }
+    }
+
+    private func enable(original: Bool) throws {
+        let now = io.elapsed
+        guard safety.requestEnable(at: now) == .enableKeepAwake else { return }
+        if safety.ingest(reading.sensors, at: now) == .forceSleepEnabled {
+            forceRecovery(safety.latchedReason ?? .sensorUnavailable)
+            return
+        }
+        do {
+            // Persist ownership before changing the system. A crash before the write
+            // is harmless: a same-boot restart also requires SleepDisabled == 1.
+            try saveChange {
+                $0.wasActive = true
+                $0.bootID = io.bootID
+                $0.originalSleepDisabled = original
+            }
+            try io.setSleepDisabled(true)
+            lastVerified = now
+        } catch {
+            forceRecovery(.stateVerificationFailed)
+            throw RuntimeError("开启失败，已触发休眠保护。")
+        }
+    }
+
+    private func disable() throws {
+        do {
+            try io.setSleepDisabled(state.originalSleepDisabled)
+        } catch {
+            forceRecovery(.stateVerificationFailed)
+            throw RuntimeError("未能恢复原来的休眠设置。")
+        }
+        _ = safety.requestDisable()
+        state.wasActive = false
+        persistCurrent()
+    }
+
+    private func forceRecovery(_ reason: SafetyReason) {
+        safety = SafetyController(thermalLimit: state.thermalLimit, latchedReason: reason)
+        state.wasActive = false
+        state.latchedReason = reason
+        state.sleepRecoveryPending = true
+        // A restart between the write and verification must resume recovery, not Keep Awake.
+        persistCurrent()
+        retryRecovery()
+    }
+
+    private func retryRecovery() {
+        do {
+            try io.setSleepDisabled(false)
+        } catch {
+            // Leave the latch and pending flag set. Retry even if no GUI is running.
+            if saveFailed { persistCurrent() }
+            return
+        }
+        state.sleepRecoveryPending = false
+        persistCurrent()
+    }
+
+    private func reconcileAfterStart() {
+        if state.sleepRecoveryPending == true {
+            retryRecovery()
+            return
+        }
+        guard state.wasActive else {
+            // Older helpers could persist the latch even if the restoration failed.
+            if let reason = state.latchedReason, (try? io.isSleepDisabled()) != false {
+                forceRecovery(reason)
+            }
+            return
+        }
+        do {
+            let disabled = try io.isSleepDisabled()
+            let resume = BootPolicy.shouldRestoreKeepAwake(
+                wasActive: state.wasActive, savedBootID: state.bootID, currentBootID: io.bootID,
+                restoreAfterReboot: state.restoreAfterReboot, currentSleepDisabled: disabled
+            )
+            guard resume, state.latchedReason == nil else {
+                if disabled { try io.setSleepDisabled(false) }
+                state.wasActive = false
+                persistCurrent()
+                return
+            }
+            guard reading.sensors.batteryPercent != nil, reading.sensors.hottestTemperature != nil else {
+                forceRecovery(.sensorUnavailable)
+                return
+            }
+            try enable(original: state.bootID == io.bootID ? state.originalSleepDisabled : false)
+        } catch {
+            if state.wasActive { forceRecovery(safety.latchedReason ?? .stateVerificationFailed) }
+        }
+    }
+
+    /// User preferences are not applied until their write succeeds.
+    private func saveChange(_ change: (inout PersistedState) -> Void) throws {
+        var updated = state
+        change(&updated)
+        do {
+            try io.save(updated)
+            state = updated
+            saveFailed = false
+        } catch {
+            throw RuntimeError("设置保存失败，请检查磁盘空间后重试。")
+        }
+    }
+
+    /// Critical transitions take effect regardless of disk availability.
+    private func persistCurrent() {
+        do {
+            try io.save(state)
+            saveFailed = false
+        } catch {
+            saveFailed = true
+        }
+    }
+}
+
+private struct RuntimeError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
