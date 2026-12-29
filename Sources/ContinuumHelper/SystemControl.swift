@@ -42,7 +42,7 @@ enum SleepControlError: LocalizedError {
         switch self {
         case .command(let message): return message
         case .unreadableState: return "无法读取系统休眠状态。"
-        case .verification(let expected): return expected ? "未能开启盒盖模式。" : "未能恢复系统休眠。"
+        case .verification(let expected): return expected ? "未能开启合盖模式。" : "未能恢复系统休眠。"
         }
     }
 }

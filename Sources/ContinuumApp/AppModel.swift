@@ -8,22 +8,33 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var snapshot = RuntimeSnapshot()
     @Published private(set) var errorMessage: String?
-    @Published private(set) var launchAtLogin = LoginItemManager.current.isEnabled
+    @Published private(set) var launchAtLogin: Bool
+    @Published private(set) var menuDisplay: MenuBarDisplay
     @Published private(set) var commandPending = false
     @Published private(set) var connectionFailed = false
 
-    lazy var updates = UpdateController { [weak self] in
+    lazy var updates = UpdateController(canConfirmSleep: { [weak self] in
+        self?.canConfigure == true
+    }) { [weak self] in
         self?.snapshot.mayPreventSleep ?? true
     }
 
+    private let defaults: UserDefaults
+    private let loginItems: LoginItemManager
     let notices: EventNotifications
+    private(set) var history = HardwareHistory()
     private let makeChannel: () -> HelperChannel
     private var connection: HelperChannel?
     private var sequence: UInt64 = 0
     private var requestedAt: ContinuousClock.Instant?
 
-    init(monitor: Bool = true, notices: EventNotifications? = nil, makeChannel: @escaping () -> HelperChannel) {
-        self.notices = notices ?? EventNotifications()
+    init(monitor: Bool = true, defaults: UserDefaults = .standard, loginItems: LoginItemManager = .current,
+         makeChannel: @escaping () -> HelperChannel) {
+        self.loginItems = loginItems
+        launchAtLogin = loginItems.isEnabled
+        self.defaults = defaults
+        self.notices = EventNotifications(defaults: defaults)
+        menuDisplay = defaults.string(forKey: "menuBarDisplay").flatMap(MenuBarDisplay.init) ?? .icon
         self.makeChannel = makeChannel
         guard monitor else { return }
         refresh()
@@ -86,13 +97,18 @@ final class AppModel: ObservableObject {
         send(.extendSession)
     }
 
+    func setMenuDisplay(_ display: MenuBarDisplay) {
+        defaults.set(display.rawValue, forKey: "menuBarDisplay")
+        menuDisplay = display
+    }
+
     func setLaunchAtLogin(_ enabled: Bool) {
         do {
-            try LoginItemManager.current.setEnabled(enabled)
+            try loginItems.setEnabled(enabled)
             launchAtLogin = enabled
             errorMessage = nil
         } catch {
-            launchAtLogin = LoginItemManager.current.isEnabled
+            launchAtLogin = loginItems.isEnabled
             errorMessage = error.localizedDescription
         }
     }
@@ -126,6 +142,7 @@ final class AppModel: ObservableObject {
             if self.commandPending { self.commandPending = false }
             if self.connectionFailed { self.connectionFailed = false }
             if self.snapshot != response.snapshot {
+                self.history.append(response.snapshot)
                 self.snapshot = response.snapshot
                 self.notices.observe(response.snapshot)
             }
@@ -146,6 +163,7 @@ final class AppModel: ObservableObject {
         if !connectionFailed { connectionFailed = true }
         guard snapshot.helperConnected else { return }
         // Retain the last known active state for the update interlock, never stale measurements.
+        history.interrupt()
         var offline = RuntimeSnapshot(keepAwakeEnabled: snapshot.keepAwakeEnabled,
                                       thermalLimit: snapshot.thermalLimit,
                                       restoreAfterReboot: snapshot.restoreAfterReboot)

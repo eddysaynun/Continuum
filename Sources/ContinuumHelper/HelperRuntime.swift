@@ -3,10 +3,15 @@ import Foundation
 
 final class HelperRuntime: NSObject, ContinuumHelperProtocol {
     private let queue = DispatchQueue(label: "com.edward.continuum.runtime")
-    private let engine = ProtectionEngine(io: SystemProtectionIO())
+    private let engine: ProtectionEngine
     private let timer: DispatchSourceTimer
 
-    override init() {
+    override convenience init() {
+        self.init(io: SystemProtectionIO())
+    }
+
+    init(io: ProtectionIO) {
+        engine = ProtectionEngine(io: io)
         timer = DispatchSource.makeTimerSource(queue: queue)
         super.init()
         timer.schedule(deadline: .now() + 3, repeating: 3)

@@ -4,11 +4,17 @@ import Foundation
 @main
 struct IntegrationChecks {
     @MainActor static func main() throws {
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--render" {
+            try render(to: URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true))
+            return
+        }
         try checkLoginItem()
         checkClient()
         try checkProtection()
         try checkSessions()
         try checkEvents()
+        checkTrends()
+        checkXPC()
         print("Continuum integration checks passed")
     }
 
@@ -37,6 +43,8 @@ struct IntegrationChecks {
         let third = TestChannel()
         var channels = [first, second, third]
         let model = AppModel(monitor: false) { channels.removeFirst() }
+        var installs = 0
+        precondition(model.updates.postponeIfNeeded { installs += 1 }, "unconfirmed sleep allowed install")
         let start = ContinuousClock.now
         model.refresh(at: start)
         model.refresh(at: start + .seconds(3))
@@ -44,9 +52,11 @@ struct IntegrationChecks {
         let inactive = RuntimeSnapshot(batteryPercent: 80, hottestTemperature: 40, helperConnected: true)
         first.reply(inactive)
         precondition(model.canConfigure && model.snapshot == inactive)
+        precondition(installs == 1 && !model.updates.waitingForSleep)
         model.refresh()
         model.setKeepAwake(true)
         precondition(model.commandPending && !model.canConfigure)
+        precondition(model.updates.postponeIfNeeded { installs += 1 }, "install raced the enable command")
         model.setKeepAwake(true)
         precondition(first.requests == [.snapshot, .snapshot, .setKeepAwake(true)])
         var active = inactive
@@ -76,8 +86,15 @@ struct IntegrationChecks {
         precondition(!model.commandPending && model.errorMessage != nil)
         model.refresh()
         precondition(third.requests == [.snapshot], "command replayed after disconnect")
+        var recovering = inactive
+        recovering.sleepRecoveryPending = true
+        third.reply(recovering)
+        precondition(model.updates.waitingForSleep && installs == 1)
+        model.refresh()
         third.reply(inactive)
         precondition(model.snapshot == inactive)
+        model.updates.resumeIfSafe()
+        precondition(!model.updates.waitingForSleep && installs == 2)
     }
 }
 

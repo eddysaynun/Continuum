@@ -46,6 +46,7 @@ final class ProtectionEngine {
     private var state: PersistedState
     private var safety: SafetyController
     private var reading: HardwareSample
+    private var sampledAt: Date
     private var lastVerified: TimeInterval = 0
     private var saveFailed = false
 
@@ -57,10 +58,15 @@ final class ProtectionEngine {
             // A damaged state file must never silently re-enable a previous session.
             state = PersistedState(latchedReason: .stateVerificationFailed, sleepRecoveryPending: true)
         }
+        if state.sleepRecoveryPending == true {
+            state.endSession()
+            state.latchedReason = state.latchedReason ?? .stateVerificationFailed
+        }
         safety = SafetyController(thermalLimit: state.thermalLimit, latchedReason: state.latchedReason)
         state.thermalLimit = safety.thermalLimit
         state.events = Array((state.events ?? []).prefix(ProtectionEvent.limit))
         reading = io.sample()
+        sampledAt = io.wallTime
         reconcileAfterStart()
     }
 
@@ -76,6 +82,7 @@ final class ProtectionEngine {
             helperConnected: true,
             restoreAfterReboot: state.restoreAfterReboot
         )
+        result.sampledAt = sampledAt
         result.sleepRecoveryPending = state.sleepRecoveryPending == true
         result.stateSaveFailed = saveFailed
         result.sessionPolicy = state.policy
@@ -107,7 +114,7 @@ final class ProtectionEngine {
             guard safety.latchedReason == nil, state.sleepRecoveryPending != true else {
                 throw RuntimeError("请先处理保护事件。")
             }
-            reading = io.sample()
+            resample()
             if state.policy.requiresAC && reading.onACPower != true {
                 throw RuntimeError("请先接入电源，或关闭“仅接电时运行”。")
             }
@@ -138,7 +145,7 @@ final class ProtectionEngine {
             try saveChange { $0.restoreAfterReboot = enabled }
         case .setSessionPolicy(let policy):
             guard !safety.keepAwakeRequested, state.sleepRecoveryPending != true else {
-                throw RuntimeError("请在盒盖模式结束后修改运行条件。")
+                throw RuntimeError("请在合盖模式结束后修改运行条件。")
             }
             try saveChange { $0.sessionPolicy = policy }
         case .extendSession:
@@ -158,13 +165,18 @@ final class ProtectionEngine {
         }
     }
 
+    private func resample() {
+        reading = io.sample()
+        sampledAt = io.wallTime
+    }
+
     func tick() {
         if state.sleepRecoveryPending == true {
             retryRecovery()
         } else if saveFailed {
             persistCurrent()
         }
-        reading = io.sample()
+        resample()
         guard safety.keepAwakeRequested else { return }
         let now = io.elapsed
         if safety.ingest(reading.sensors, at: now) == .forceSleepEnabled {
@@ -186,8 +198,10 @@ final class ProtectionEngine {
         if state.policy.requiresAC, reading.onACPower != true {
             return reading.onACPower == nil ? .powerUnavailable : .unplugged
         }
-        if state.policy.duration != .unlimited, (state.timer?.remaining(at: now) ?? 0) == 0 {
-            return .timeLimit
+        if state.policy.duration != .unlimited || state.timer != nil {
+            guard let timer = state.timer, timer.matches(state.policy.duration), timer.remaining(at: now) > 0 else {
+                return .timeLimit
+            }
         }
         return nil
     }
@@ -197,6 +211,12 @@ final class ProtectionEngine {
         guard safety.requestEnable(at: now) == .enableKeepAwake else { return }
         if safety.ingest(reading.sensors, at: now) == .forceSleepEnabled {
             forceRecovery(safety.latchedReason ?? .sensorUnavailable)
+            return
+        }
+        // Check restored sessions after ingest so a concurrent thermal/battery trip
+        // still latches, but before any write that could re-enable an expired timer.
+        if state.wasActive, let reason = endCondition(at: now) {
+            try disable(reason)
             return
         }
         do {
@@ -289,12 +309,11 @@ final class ProtectionEngine {
                 restoreAfterReboot: state.restoreAfterReboot, currentSleepDisabled: disabled
             )
             let sameBoot = state.bootID == io.bootID
-            let timedReboot = !sameBoot && state.policy.duration != .unlimited
-            let end = endCondition(at: io.elapsed)
-            guard resume, state.latchedReason == nil, !timedReboot, end == nil else {
+            let timedReboot = !sameBoot && (state.policy.duration != .unlimited || state.timer != nil)
+            guard resume, state.latchedReason == nil, !timedReboot else {
                 if disabled { try io.setSleepDisabled(false) }
                 state.endSession()
-                record(.ended(timedReboot ? .restart : end ?? .restart))
+                record(.ended(.restart))
                 persistCurrent()
                 return
             }

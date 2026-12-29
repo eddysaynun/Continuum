@@ -1,10 +1,12 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
+    private var statusUpdates: AnyCancellable?
     private var detailsWindow: NSWindow?
     private var isOpeningPopover = false
 
@@ -52,22 +54,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.autosaveName = "Continuum"
         item.isVisible = true
         guard let button = item.button else { return }
-        let symbol = NSImage(systemSymbolName: "infinity.circle.fill", accessibilityDescription: "Continuum")
-        button.image = symbol?.withSymbolConfiguration(.init(pointSize: 19, weight: .semibold))
-        button.image?.isTemplate = true
-        button.imagePosition = .imageOnly
-        button.imageScaling = .scaleProportionallyDown
-        button.toolTip = "Continuum"
+        statusItem = item
+        statusUpdates = AppModel.shared.$snapshot.combineLatest(AppModel.shared.$menuDisplay)
+            .map { MenuBarStatus(snapshot: $0, display: $1) }
+            .removeDuplicates()
+            .sink { [weak self] status in self?.updateStatus(status) }
         button.target = self
         button.action = #selector(togglePopover)
 
         let content = MenuPopover(model: .shared) { [weak self] in self?.showDetails() }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
+                guard size.height > 0, self?.popover.contentSize != size else { return }
+                self?.popover.contentSize = size
+            }
         popover.behavior = .transient
         popover.animates = true
         let controller = NSHostingController(rootView: content)
         controller.sizingOptions = [.preferredContentSize]
         popover.contentViewController = controller
-        statusItem = item
+    }
+
+    private func updateStatus(_ status: MenuBarStatus) {
+        guard let item = statusItem, let button = item.button else { return }
+        let image = NSImage(systemSymbolName: status.symbol, accessibilityDescription: "Continuum")
+        button.image = image?.withSymbolConfiguration(.init(pointSize: 19, weight: .semibold))
+        button.image?.isTemplate = true
+        button.imageScaling = .scaleProportionallyDown
+        button.imagePosition = status.title.isEmpty ? .imageOnly : .imageLeading
+        button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        button.title = status.title
+        button.toolTip = status.toolTip
+        button.setAccessibilityLabel(status.toolTip)
+        item.length = status.title.isEmpty ? NSStatusItem.squareLength : NSStatusItem.variableLength
     }
 
     @objc private func togglePopover() {
@@ -94,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if detailsWindow == nil {
             let controller = NSHostingController(rootView: DetailWindow(model: .shared))
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 790, height: 420),
+                contentRect: NSRect(x: 0, y: 0, width: 760, height: 370),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered,
                 defer: false

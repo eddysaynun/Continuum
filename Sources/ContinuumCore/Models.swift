@@ -56,6 +56,7 @@ public enum FanMode: String, Codable, Equatable, Sendable {
 
 public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var keepAwakeEnabled: Bool
+    public var sampledAt: Date?
     public var batteryPercent: Double?
     public var onACPower: Bool?
     public var hottestTemperature: Double?

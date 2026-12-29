@@ -15,6 +15,11 @@ struct SessionTimer: Codable {
         minutes = duration.rawValue
     }
 
+    func matches(_ duration: SessionDuration) -> Bool {
+        duration != .unlimited && minutes >= duration.rawValue && minutes <= Self.maximum &&
+            (minutes - duration.rawValue).isMultiple(of: Self.increment)
+    }
+
     func remaining(at now: TimeInterval) -> Int {
         guard started.isFinite, started >= 0, now >= started,
               (1...Self.maximum).contains(minutes) else { return 0 }

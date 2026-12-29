@@ -28,6 +28,18 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 - Monitoring and sleep protection run locally. Sparkle contacts GitHub on request or when you enable automatic updates. Sensor readings stay on your Mac.
 - Builds with Apple Command Line Tools; the full Xcode application is not required.
 
+## In development
+
+These changes are in the source tree and are absent from the 0.3.4 installer. Use a matching app and helper.
+
+- Set the duration before starting Keep Awake in the overview or menu bar. The default is unlimited. Choose 15 or 30 minutes, or 1, 2, 4, or 8 hours. Extend a running timer by 30 minutes at a time, up to 8 hours total. Extensions apply to that session only.
+- **AC only** is off by default. When enabled, the helper requires external power to start. It ends the session on the next check if power is disconnected or cannot be verified. Reconnecting power leaves Keep Awake off.
+- Select a temperature, fan speed, or battery reading to inspect the last 15 minutes or hour. Hover to see individual readings. Gaps indicate missing data. The app discards the trend when it quits.
+- **History** shows the last 20 starts, stops and protection events on this Mac, including battery and temperature at the time. This history is shared across local users. Acknowledge any pending safety event before clearing it.
+- Open Settings with `⌘,` to show an icon, temperature or remaining time in the menu bar. Optional alerts for automatic stops and safety events request permission only when enabled. Alerts require the app to be running. The helper continues recording events after the app quits.
+
+The helper checks roughly every three seconds. Timers survive quitting the UI and restarting the helper, and end when the Mac reboots. Stopping manually restores the previous sleep setting. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
+
 ## Safety defaults
 
 | Protection | Default behavior |
@@ -49,7 +61,7 @@ Continuum is designed to remain available from the macOS menu bar:
 - Opening Continuum shows the main window. Closing it leaves the menu bar item running. Open the app again to bring the window back.
 - **Launch at login** starts Continuum in the menu bar without opening the main window.
 - **Quit** removes the menu bar item, but the privileged helper continues enforcing an already-active safety policy.
-- **Restore Keep Awake after reboot** controls system behavior independently from launch at login and is disabled by default.
+- Restoring unlimited sessions after reboot is independent of launch at login and disabled by default.
 
 ## Install
 
@@ -121,7 +133,8 @@ Manual fan control is intentionally unavailable. Continuum reads the current fan
 ## Development
 
 ```sh
-make test    # run the zero-dependency safety state-machine self-check
+make test    # check the safety state machine and isolated app/helper integration
+make ui-previews  # render sample windows in build/ui-review without installing
 make probe   # read temperature, battery, sleep status, and current fan RPM
 make build   # create and verify the signed release app bundle
 make dmg           # build a local PKG, DMG, and disk image checksum
@@ -134,11 +147,11 @@ Automated build and test targets do not change the live sleep or fan state. Do n
 
 Run `make dmg` on Apple Silicon. The `*-local.dmg` is for local testing only. Its installer lacks a Developer ID signature and Apple notarization, so macOS may block it. Keep these test builds off GitHub Releases.
 
-For a distribution build, configure the Developer ID Application and Developer ID Installer certificates and private keys in Keychain, along with a `notarytool` credentials profile. Export the full certificate names as `APP_SIGN_IDENTITY` and `INSTALLER_SIGN_IDENTITY`, and the profile name as `NOTARY_PROFILE`. Run `make release-dmg` to sign the PKG and DMG, submit both to Apple for notarization, staple the tickets, and check Gatekeeper acceptance. This command does not publish to GitHub.
+Public distribution builds run in the [GitHub Actions release workflow](docs/updates.md#github-release-流水线). To test notarization separately, configure the Developer ID Application and Developer ID Installer certificates and private keys in Keychain, along with a `notarytool` credentials profile. Export the full certificate names as `APP_SIGN_IDENTITY` and `INSTALLER_SIGN_IDENTITY`, and the profile name as `NOTARY_PROFILE`. Run `make release-dmg` to sign the PKG and DMG, submit both to Apple for notarization, staple the tickets, and check Gatekeeper acceptance. This command does not publish to GitHub.
 
 ## Project status
 
-Continuum is available as source and an unnotarized DMG. Hardware validation is ongoing. See the [update test and release guide](docs/updates.md). The current release does not include notarized downloads, sensor history, custom fan curves, Intel Mac validation, or App Store distribution.
+Continuum is available as source and an unnotarized DMG. Hardware validation is ongoing. See the [update test and release guide](docs/updates.md). The current release does not include notarized downloads, long-term sensor archives, custom fan curves, Intel Mac validation, or App Store distribution.
 
 Security issues should be reported according to [SECURITY.md](SECURITY.md). Contributions are described in [CONTRIBUTING.md](CONTRIBUTING.md).
 

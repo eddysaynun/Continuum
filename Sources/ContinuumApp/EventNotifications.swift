@@ -37,7 +37,7 @@ struct EventAlert: Equatable {
         case .started, .ended(.manual), .ended(.restart):
             return nil
         case .ended(let reason):
-            title = "盒盖模式已结束"
+            title = "合盖模式已结束"
             body = reason.title + "，已允许系统休眠。"
         case .protection(let reason):
             title = reason.title

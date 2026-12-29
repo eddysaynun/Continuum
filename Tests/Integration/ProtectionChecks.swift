@@ -6,7 +6,12 @@ final class TestHardware: ProtectionIO {
     enum Failure: Error { case simulated }
     var bootID = "first"
     var wallTime: Date { Date(timeIntervalSinceReferenceDate: elapsed) }
-    var elapsed: TimeInterval = 0
+    private let clockLock = NSLock()
+    private var seconds: TimeInterval = 0
+    var elapsed: TimeInterval {
+        get { clockLock.withLock { seconds } }
+        set { clockLock.withLock { seconds = newValue } }
+    }
     var battery: Double? = 75
     var temperature: Double? = 50
     var ac: Bool? = true

@@ -8,14 +8,17 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
     @Published private(set) var automaticUpdates = false
 
     private let keepAwakeEnabled: () -> Bool
+    private let canConfirmSleep: () -> Bool
     @Published private var pendingInstall: (() -> Void)?
     var waitingForSleep: Bool { pendingInstall != nil }
 
     private let driver: SPUUserDriver
     private lazy var updater = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
 
-    init(userDriver: SPUUserDriver? = nil, keepAwakeEnabled: @escaping () -> Bool) {
+    init(userDriver: SPUUserDriver? = nil, canConfirmSleep: @escaping () -> Bool = { true },
+         keepAwakeEnabled: @escaping () -> Bool) {
         self.keepAwakeEnabled = keepAwakeEnabled
+        self.canConfirmSleep = canConfirmSleep
         driver = userDriver ?? SPUStandardUserDriver(hostBundle: .main, delegate: nil)
         super.init()
     }
@@ -50,7 +53,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
         }
         guard !keepAwakeEnabled() else {
             throw NSError(domain: "Continuum.Update", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "请关闭盒盖模式后再更新。"
+                NSLocalizedDescriptionKey: "请关闭合盖模式后再更新。"
             ])
         }
     }
@@ -62,13 +65,13 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 
     func postponeIfNeeded(_ installHandler: @escaping () -> Void) -> Bool {
-        guard keepAwakeEnabled() else { return false }
+        guard !canConfirmSleep() || keepAwakeEnabled() else { return false }
         pendingInstall = installHandler
         return true
     }
 
     func resumeIfSafe() {
-        guard let install = pendingInstall, !keepAwakeEnabled() else { return }
+        guard let install = pendingInstall, canConfirmSleep(), !keepAwakeEnabled() else { return }
         pendingInstall = nil
         install()
     }

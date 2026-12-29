@@ -1,4 +1,4 @@
-.PHONY: build test probe install update uninstall clean dmg github-dmg release-dmg test-updates
+.PHONY: build test ui-previews probe install update uninstall clean dmg github-dmg release-dmg test-updates
 
 build:
 	./scripts/build-app.sh
@@ -21,6 +21,10 @@ test:
 	codesign --force --sign - .build/debug/ContinuumSelfTest
 	.build/debug/ContinuumSelfTest
 	./scripts/test-integration.sh
+
+ui-previews:
+	swift build --product ContinuumSelfTest
+	./scripts/test-integration.sh --render build/ui-review
 
 probe:
 	swift run ContinuumHelper --probe-sensors >/dev/null

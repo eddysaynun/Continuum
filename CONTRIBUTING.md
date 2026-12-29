@@ -4,8 +4,16 @@ Contributions are welcome, especially hardware validation and safety fixes.
 
 1. Install Apple Command Line Tools.
 2. Run `make test` and `make build` before opening a pull request.
-3. Keep privileged operations fixed and typed; never add a generic shell or raw-command API.
+3. Keep privileged operations fixed and typed. Never add a generic shell or raw-command API.
 4. Do not claim temperature or fan support without readback evidence from the named Mac model and macOS version.
 5. Keep build and automated tests read-only with respect to live sleep and fan state.
 
 For manual fan support, a contribution must verify hardware minimum/maximum RPM, bounded write, readback, and restoration to automatic mode on every failure path. GPL code must not be copied or linked into this MIT project.
+
+## Local checks
+
+- `make test` checks the safety state machine, login items in a temporary directory, service recovery, timers, notification handling, trends and update deferral. An anonymous XPC listener runs the real client transport and helper runtime with simulated hardware. A timer expires while the client is disconnected. The test does not connect to the installed service or invoke an installer.
+- `make ui-previews` renders the native SwiftUI views with fixture readings in offscreen windows. Inspect `build/ui-review/` for light, dark, minimum-size and recovery states. This does not start the installed app or request notification permission.
+- `python3 -B scripts/test_release.py` checks release metadata and publication safeguards without publishing anything.
+
+The isolated checks do not exercise launchd registration, code-signing admission, interactive permissions, hardware writes, or an actual OS sleep transition. Use a dedicated test Mac when verifying those paths.

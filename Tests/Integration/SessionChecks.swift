@@ -86,6 +86,24 @@ extension IntegrationChecks {
         let corruptTimer = ProtectionEngine(io: device)
         precondition(!corruptTimer.snapshot.keepAwakeEnabled && !device.disabled)
 
+        let partial = TestHardware()
+        let timedEngine = ProtectionEngine(io: partial)
+        _ = timedEngine.perform(.setSessionPolicy(timed))
+        _ = timedEngine.perform(.setKeepAwake(true))
+        partial.stored?.sessionPolicy = nil
+        partial.writes.removeAll()
+        let mismatched = ProtectionEngine(io: partial)
+        precondition(!partial.disabled && !partial.writes.contains(true))
+        precondition(mismatched.snapshot.lastSessionEnd == .timeLimit)
+        _ = mismatched.perform(.setSessionPolicy(timed))
+        _ = mismatched.perform(.setKeepAwake(true))
+        partial.temperature = 95
+        partial.elapsed = 900
+        partial.writes.removeAll()
+        let simultaneous = ProtectionEngine(io: partial)
+        precondition(!partial.disabled && !partial.writes.contains(true))
+        precondition(simultaneous.snapshot.safetyReason == "overTemperature")
+
         _ = corruptTimer.perform(.setSessionPolicy(SessionPolicy(duration: .hour)))
         device.ac = false
         precondition(corruptTimer.perform(.setKeepAwake(true)).snapshot.keepAwakeEnabled)

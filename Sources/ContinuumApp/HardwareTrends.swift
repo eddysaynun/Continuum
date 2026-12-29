@@ -1,0 +1,182 @@
+import Charts
+import ContinuumCore
+import SwiftUI
+
+struct HardwareTrends: View {
+    @ObservedObject var model: AppModel
+    @Binding var metric: HardwareMetric
+    @Binding var range: TrendRange
+    var height: CGFloat = 196
+
+    var body: some View {
+        Panel {
+            HStack {
+                Picker("指标", selection: $metric) {
+                    ForEach(HardwareMetric.allCases, id: \.self) { metric in
+                        Text(metric.rawValue).tag(metric)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                Spacer()
+                Picker("时间范围", selection: $range) {
+                    Text("近 15 分钟").tag(TrendRange.quarterHour)
+                    Text("近 1 小时").tag(TrendRange.hour)
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+            .labelsHidden()
+
+            if let trend = model.history.trend(for: metric, range: range) {
+                TrendChart(trend: trend, metric: metric, connected: model.snapshot.helperConnected,
+                           threshold: threshold, height: height)
+                    .id(metric.rawValue + String(range.rawValue))
+            } else {
+                ContentUnavailableView("暂无\(metric.rawValue)数据", systemImage: "chart.xyaxis.line")
+                    .frame(height: 210)
+            }
+        }
+    }
+
+    private var threshold: Double? {
+        switch metric {
+        case .temperature: return model.snapshot.thermalLimit
+        case .battery: return SafetyController.batteryLimit
+        case .fan: return nil
+        }
+    }
+}
+
+private struct TrendChart: View {
+    let trend: Trend
+    let metric: HardwareMetric
+    let connected: Bool
+    let threshold: Double?
+    let height: CGFloat
+    @State private var hover: Date?
+
+    private var color: Color { metric.color }
+
+    private var yDomain: ClosedRange<Double> {
+        switch metric {
+        case .battery: return 0...100
+        case .fan: return 0...max(500, ceil(trend.high / 500 + 0.2) * 500)
+        case .temperature:
+            let low = min(trend.low, threshold ?? trend.low)
+            let high = max(trend.high, threshold ?? trend.high)
+            return max(0, floor(low / 5 - 0.5) * 5)...(ceil(high / 5 + 0.5) * 5)
+        }
+    }
+
+    var body: some View {
+        let selection = trend.point(near: hover)
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let selection {
+                    Text(selection.date, format: .dateTime.hour().minute().second())
+                } else {
+                    Text(connected ? "当前" : "最后采样")
+                }
+                Text(metric.format(selection?.value ?? trend.current))
+                    .font(.system(.title2, design: .rounded, weight: .semibold))
+                    .foregroundStyle(color)
+            }
+            .frame(minWidth: 110, alignment: .leading)
+            statistic("最低", trend.low)
+            statistic("平均", trend.average)
+            statistic("最高", trend.high)
+            Spacer()
+            if let threshold {
+                HStack(spacing: 6) {
+                    Line().stroke(.orange, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                        .frame(width: 24, height: 2)
+                    Text("保护阈值 " + metric.format(threshold))
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        chart(selection: selection)
+            .frame(height: height)
+            .chartYScale(domain: yDomain)
+            .chartXScale(domain: trend.dates)
+            .chartLegend(.hidden)
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 5)) { _ in
+                    AxisGridLine()
+                    if trend.dates.upperBound.timeIntervalSince(trend.dates.lowerBound) < 240 {
+                        AxisValueLabel(format: .dateTime.hour().minute().second())
+                    } else {
+                        AxisValueLabel(format: .dateTime.hour().minute())
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Color.clear.contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            guard case .active(let location) = phase, let anchor = proxy.plotFrame,
+                                  geometry[anchor].contains(location) else { hover = nil; return }
+                            let date = proxy.value(atX: location.x - geometry[anchor].minX, as: Date.self)
+                            let nearest = trend.point(near: date)?.date
+                            if nearest != hover { hover = nearest }
+                        }
+                }
+            }
+            .accessibilityLabel("\(metric.rawValue)变化")
+    }
+
+    private func statistic(_ label: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+            Text(metric.format(value)).fontWeight(.medium).foregroundStyle(.primary)
+        }
+    }
+
+    private func chart(selection: TrendPoint?) -> some View {
+        let baseline = yDomain.lowerBound
+        return Chart {
+            ForEach(trend.points) { point in
+                AreaMark(x: .value("时间", point.date),
+                         yStart: .value("基线", baseline), yEnd: .value(metric.rawValue, point.value),
+                         series: .value("区段", point.segment))
+                    .foregroundStyle(LinearGradient(colors: [color.opacity(0.20), color.opacity(0.01)],
+                                                     startPoint: .top, endPoint: .bottom))
+                    .accessibilityHidden(true)
+                LineMark(x: .value("时间", point.date), y: .value(metric.rawValue, point.value),
+                         series: .value("区段", point.segment))
+                    .foregroundStyle(color)
+                    .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+            }
+            if let threshold {
+                RuleMark(y: .value("保护阈值", threshold))
+                    .foregroundStyle(.orange)
+                    .lineStyle(StrokeStyle(lineWidth: 1.4, dash: [5, 3]))
+            }
+            if let selection {
+                RuleMark(x: .value("时间", selection.date))
+                    .foregroundStyle(.secondary)
+            }
+            if let point = selection ?? trend.points.last {
+                PointMark(x: .value("时间", point.date), y: .value(metric.rawValue, point.value))
+                    .symbolSize(45)
+                    .foregroundStyle(color)
+            }
+        }
+    }
+}
+
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        }
+    }
+}

@@ -25,7 +25,7 @@ struct EventHistory: View {
                 ContentUnavailableView("暂无运行记录", systemImage: "clock")
                     .frame(minHeight: 200)
             } else {
-                ThermaCard {
+                Panel {
                     HStack {
                         Label("本机运行记录", systemImage: "clock.arrow.circlepath")
                             .fontWeight(.medium)
@@ -33,7 +33,7 @@ struct EventHistory: View {
                         Button("清空…") { confirmingClear = true }
                             .disabled(!model.canConfigure || model.snapshot.safetyReason != nil ||
                                       model.snapshot.sleepRecoveryPending == true)
-                            .confirmationDialog("清空这台 Mac 的所有运行记录？", isPresented: $confirmingClear) {
+                            .confirmationDialog("清空这台 Mac 的所有运行记录？", isPresented: $confirmingClear, titleVisibility: .visible) {
                                 Button("清空记录", role: .destructive, action: model.clearEvents)
                                 Button("取消", role: .cancel) {}
                             }
@@ -78,7 +78,7 @@ private struct EventRow: View {
 
     private var title: String {
         switch event.kind {
-        case .started: return "开启盒盖模式"
+        case .started: return "开启合盖模式"
         case .ended(let reason): return reason.title
         case .protection(let reason): return reason.title
         }
@@ -89,7 +89,7 @@ private struct EventRow: View {
         case .started(let policy):
             return policy.duration.title + (policy.requiresAC ? " · 仅接电" : " · 允许使用电池")
         case .ended(.manual): return "已还原原有休眠设置"
-        case .ended: return "盒盖模式已结束"
+        case .ended: return "合盖模式已结束"
         case .protection:
             return event.recoveredAt == nil ? "休眠恢复中" : "已恢复系统休眠"
         }

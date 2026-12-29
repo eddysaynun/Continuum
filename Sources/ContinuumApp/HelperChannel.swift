@@ -10,10 +10,15 @@ protocol HelperChannel: AnyObject {
 
 @MainActor
 final class XPCChannel: HelperChannel {
-    private let connection = NSXPCConnection(machServiceName: "com.edward.continuum.helper", options: .privileged)
+    private let connection: NSXPCConnection
     var disconnected: (() -> Void)?
 
-    init() {
+    convenience init() {
+        self.init(connection: NSXPCConnection(machServiceName: "com.edward.continuum.helper", options: .privileged))
+    }
+
+    init(connection: NSXPCConnection) {
+        self.connection = connection
         connection.remoteObjectInterface = NSXPCInterface(with: ContinuumHelperProtocol.self)
         connection.interruptionHandler = { [weak self] in Task { @MainActor in self?.disconnected?() } }
         connection.invalidationHandler = { [weak self] in Task { @MainActor in self?.disconnected?() } }
