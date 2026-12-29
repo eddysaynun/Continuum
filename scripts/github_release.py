@@ -19,8 +19,9 @@ OUT = ROOT / "build/github"
 REPO = "eddysaynun/Continuum"
 FEED = "updates/appcast.xml"
 WARNING = (
-    "此安装包未经 Apple 公证。请保持屏幕打开，关闭盒盖模式，授权更新应用和保护服务。\n"
-    "Unnotarized installer. Keep the lid open and disable Keep Awake before authorizing the update."
+    "安装包没有 Developer ID 签名，未经 Apple 公证。请保持屏幕打开，关闭合盖模式，确认来源可信后再授权安装。\n"
+    "No Developer ID signature or Apple notarization. Keep the lid open and turn off Keep Awake. "
+    "Authorize installation only if you trust the source."
 )
 
 
@@ -62,6 +63,11 @@ def verify_signer(secret):
     return key_args
 
 
+def sparkle_notes(changes):
+    # Sparkle displays plain text, while the GitHub release uses Markdown headings.
+    return WARNING + "\n\n" + re.sub(r"^## ", "", changes, flags=re.MULTILINE)
+
+
 def prepare_feed(info, package, changes, secret):
     latest = api("releases/latest")["tag_name"]
     metadata = api(f"contents/packaging/Info.plist?ref={latest}")
@@ -74,7 +80,7 @@ def prepare_feed(info, package, changes, secret):
     version = info["CFBundleShortVersionString"]
     url = f"https://github.com/{REPO}/releases/download/v{version}/{package.name}"
     sign_feed(
-        info, package, url, target, key_args, WARNING + "\n\n" + changes, secret=secret
+        info, package, url, target, key_args, sparkle_notes(changes), secret=secret
     )
     return target.read_bytes()
 

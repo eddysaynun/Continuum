@@ -13,6 +13,14 @@ import github_release as release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_sparkle_notes(self):
+        notes = release.sparkle_notes(
+            "## 本次更新\n\n- 合盖\n\n## What changed\n\n- Timer"
+        )
+        self.assertIn("未经 Apple 公证", notes)
+        self.assertIn("No Developer ID signature", notes)
+        self.assertTrue(notes.endswith("本次更新\n\n- 合盖\n\nWhat changed\n\n- Timer"))
+
     def test_upgrade_guards(self):
         info = plistlib.loads((release.ROOT / "packaging/Info.plist").read_bytes())
         feed = (release.ROOT / release.FEED).read_bytes()

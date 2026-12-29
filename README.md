@@ -28,15 +28,13 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 - Monitoring and sleep protection run locally. Sparkle contacts GitHub on request or when you enable automatic updates. Sensor readings stay on your Mac.
 - Builds with Apple Command Line Tools; the full Xcode application is not required.
 
-## In development
+## Using Continuum 0.3.4
 
-These changes are in the source tree and are absent from the 0.3.4 installer. Use a matching app and helper.
-
-The app follows the macOS language preference for Continuum. English and Simplified Chinese are available for the interface, diagnostics and notifications.
+Version 0.3.4 (build 14) updates the app and helper together. The interface, diagnostics and notifications follow the macOS language preference for Continuum, with support for English and Simplified Chinese.
 
 <p align="center">
   <img src="Assets/Overview-en.png" width="760" alt="Continuum overview with a timed session and automatic sleep limits">
-  <br><em>Development build with simulated readings</em>
+  <br><em>A timed session with simulated readings</em>
 </p>
 
 - Set the duration before starting Keep Awake in the overview or menu bar. The default is unlimited. Pick a preset or enter 1–480 minutes. Extend a running timer by 30 minutes at a time, up to 8 hours total. Extensions apply to that session only.
@@ -89,7 +87,7 @@ Continuum runs on Apple Silicon MacBooks with macOS 15 or later. Hardware testin
 1. Download both files above. In the download directory, run `shasum -a 256 -c Continuum-0.3.4-arm64.dmg.sha256` and check for `OK`.
 2. Keep the lid open. Open the DMG, double-click the PKG, and authorize the macOS Installer. For upgrades, turn off Keep Awake first and leave the previous version installed.
 3. If macOS cannot verify the developer, confirm the source. Only if you trust the file and are sure it is intact, follow [Apple’s guidance](https://support.apple.com/en-us/102445) to select **System Settings → Privacy & Security → Open Anyway** for this installer. Keep Gatekeeper enabled. Stop if verification fails or macOS warns about malware or damage.
-4. Open Continuum from Applications. Check that the main window shows “已就绪” (Ready) and valid sensor readings before enabling Keep Awake. Press `⌘,` to open Settings.
+4. Open Continuum from Applications. Check that the main window shows “Ready” and valid sensor readings before enabling Keep Awake. Press `⌘,` to open Settings.
 
 ### Install from source
 
@@ -110,9 +108,9 @@ Enter your administrator password when prompted. Continuum opens its main window
 
 ## Update the app and helper
 
-Choose **Open Details → … → Check for Updates** (打开详情 → … → 检查更新 in 0.3.4) to check manually. Enable **Automatic updates** (自动更新) to let Sparkle check about every 24 hours while the app runs and download eligible updates in the background. This is off by default. If you previously enabled checks only, opt in again to allow downloads. **Release notes** (版本记录) shows the current version and opens GitHub Releases.
+Choose **Open Details → … → Check for Updates** (打开详情 → … → 检查更新 in 0.3.3) to check manually. Enable **Automatic updates** (自动更新) to let Sparkle check about every 24 hours while the app runs and download eligible updates in the background. This is off by default. If you previously enabled checks only, opt in again to allow downloads. **Release notes** (版本记录) shows the current version and opens GitHub Releases.
 
-Manual checks ask before downloading the complete PKG. Sparkle verifies the signed feed and package. macOS still requires administrator authorization for installation. Keep Awake delays updates. Version 0.3.4 (build 14) is the first release available through the Sparkle feed. If your version does not include Sparkle, install the DMG once to enable in-app updates.
+Manual checks ask before downloading the complete PKG. Sparkle verifies the signed feed and package. macOS still requires administrator authorization for installation. Keep Awake delays updates. You can upgrade from 0.3.3 (build 12) or the 0.3.4 test build (13) to 0.3.4 (build 14) in the app. If your version does not include Sparkle, install the DMG once to enable in-app updates.
 
 Keep the lid open, turn off Keep Awake, and finish tasks that require uninterrupted operation. Updating restores normal sleep. **Skip uninstallation** to preserve your settings.
 
