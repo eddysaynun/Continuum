@@ -54,7 +54,7 @@ private struct UpdateOptions: View {
 
     var body: some View {
         if updates.waitingForSleep {
-            Text("确认合盖模式已关闭后继续更新")
+            Text("确认系统允许休眠后继续更新")
         } else {
             Button("检查更新…", action: updates.check)
                 .disabled(!updates.canCheck)
@@ -73,10 +73,12 @@ private struct UpdateOptions: View {
 
 private struct StartupMenu: View {
     @ObservedObject var model: AppModel
+    let diagnose: () -> Void
 
     var body: some View {
         Menu {
             SettingsLink { Label("设置…", systemImage: "gearshape") }
+            Button("运行诊断…", systemImage: "stethoscope", action: diagnose)
             StartupOptions(model: model)
             Divider()
             UpdateOptions(updates: model.updates)
@@ -100,7 +102,7 @@ private struct StatusBanners: View {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
                 Text("暂时无法验证休眠状态，请保持屏幕打开。").font(.callout)
                 Spacer()
-                Button("重连") { model.refresh() }
+                Button("重连", action: model.reconnect)
             }
             .padding(11)
             .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
@@ -118,6 +120,15 @@ private struct StatusBanners: View {
             }
             .padding(11)
             .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        } else if model.snapshot.sleepBlockedExternally {
+            HStack(spacing: 10) {
+                Image(systemName: "moon.zzz").foregroundStyle(.orange)
+                Text("合盖已关，其他设置仍在阻止系统休眠。").font(.callout)
+                Spacer()
+                Button("复查", action: model.inspectStatus).disabled(!model.canConfigure)
+            }
+            .padding(11)
+            .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
         } else if let reason = model.snapshot.safetyReason {
             HStack(spacing: 10) {
                 Image(systemName: "shield.lefthalf.filled")
@@ -205,6 +216,7 @@ struct DetailSelection {
 struct DetailWindow: View {
     @ObservedObject var model: AppModel
     @State var selection = DetailSelection()
+    @State private var showDiagnostics = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -217,7 +229,7 @@ struct DetailWindow: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-                StartupMenu(model: model)
+                StartupMenu(model: model) { showDiagnostics = true }
             }
             .padding(.horizontal, 18)
             .padding(.top, 12)
@@ -240,6 +252,7 @@ struct DetailWindow: View {
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        .sheet(isPresented: $showDiagnostics) { DiagnosticsView(model: model) }
     }
 
     @ViewBuilder private var overview: some View {
@@ -250,9 +263,12 @@ struct DetailWindow: View {
                 ProtectionCard(model: model)
             }
         } else if model.connectionFailed {
-            ContentUnavailableView("保护服务未连接", systemImage: "bolt.slash",
-                                   description: Text("请确认已安装与应用匹配的后台服务。"))
-                .frame(minHeight: 166)
+            ContentUnavailableView {
+                Label("保护服务未连接", systemImage: "bolt.slash")
+            } actions: {
+                Button("运行诊断…") { showDiagnostics = true }
+            }
+            .frame(minHeight: 178)
         } else {
             ProgressView("正在连接保护服务").frame(maxWidth: .infinity, minHeight: 200)
         }

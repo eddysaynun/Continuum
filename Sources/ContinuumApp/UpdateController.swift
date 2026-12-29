@@ -53,7 +53,7 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
         }
         guard !keepAwakeEnabled() else {
             throw NSError(domain: "Continuum.Update", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "请关闭合盖模式后再更新。"
+                NSLocalizedDescriptionKey: "请关闭合盖模式，确认系统允许休眠后再更新。"
             ])
         }
     }

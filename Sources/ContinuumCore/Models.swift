@@ -60,6 +60,16 @@ public enum FanMode: String, Codable, Equatable, Sendable {
     case fixed
 }
 
+public struct SleepObservation: Codable, Equatable, Sendable {
+    public let disabled: Bool
+    public let checkedAt: Date
+
+    public init(disabled: Bool, checkedAt: Date) {
+        self.disabled = disabled
+        self.checkedAt = checkedAt
+    }
+}
+
 public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var keepAwakeEnabled: Bool
     public var sampledAt: Date?
@@ -70,6 +80,10 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var thermalLimit: Double
     public var safetyReason: String?
     public var sleepRecoveryPending: Bool?
+    public var sleepObservation: SleepObservation?
+    public var sleepBlockedExternally: Bool {
+        helperConnected && !keepAwakeEnabled && sleepRecoveryPending != true && sleepObservation?.disabled == true
+    }
     public var stateSaveFailed: Bool?
     public var sessionPolicy: SessionPolicy?
     public var remainingSeconds: Int?
@@ -79,7 +93,7 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
         guard case .ended(let reason) = events?.first?.kind else { return nil }
         return reason
     }
-    public var mayPreventSleep: Bool { keepAwakeEnabled || sleepRecoveryPending == true }
+    public var mayPreventSleep: Bool { keepAwakeEnabled || sleepRecoveryPending == true || sleepBlockedExternally }
     public var helperConnected: Bool
     public var restoreAfterReboot: Bool
     public var fanControlAvailable: Bool
@@ -117,6 +131,7 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
 
 public enum HelperRequest: Codable, Equatable, Sendable {
     case snapshot
+    case inspectStatus
     case setKeepAwake(Bool)
     case acknowledgeSafety
     case setThermalLimit(Double)

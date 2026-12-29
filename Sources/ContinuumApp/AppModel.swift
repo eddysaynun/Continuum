@@ -2,6 +2,12 @@ import Combine
 import ContinuumCore
 import Foundation
 
+enum ConnectionIssue: String {
+    case timeout = "请求超时"
+    case interrupted = "连接中断"
+    case noResponse = "未收到有效回复"
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel { XPCChannel() }
@@ -11,7 +17,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var launchAtLogin: Bool
     @Published private(set) var menuDisplay: MenuBarDisplay
     @Published private(set) var commandPending = false
-    @Published private(set) var connectionFailed = false
+    @Published private(set) var connectionIssue: ConnectionIssue?
+    var connectionFailed: Bool { connectionIssue != nil }
 
     lazy var updates = UpdateController(canConfirmSleep: { [weak self] in
         self?.canConfigure == true
@@ -71,9 +78,20 @@ final class AppModel: ObservableObject {
         if let requestedAt {
             // A hung helper must not leave old sensor values on screen indefinitely.
             guard now - requestedAt >= .seconds(8) else { return }
-            disconnect()
+            disconnect(.timeout)
         }
         send(.snapshot, at: now)
+    }
+
+    func reconnect() {
+        guard !commandPending, !snapshot.helperConnected else { return }
+        // Explicit retry replaces a stalled poll without waiting for its timeout.
+        if connection != nil { disconnect(connectionIssue ?? .noResponse) }
+        refresh()
+    }
+
+    func inspectStatus() {
+        if snapshot.helperConnected { send(.inspectStatus) } else { reconnect() }
     }
 
     func setKeepAwake(_ enabled: Bool) { send(.setKeepAwake(enabled)) }
@@ -123,7 +141,7 @@ final class AppModel: ObservableObject {
             let channel = makeChannel()
             channel.disconnected = { [weak self, weak channel] in
                 guard let self, let channel, self.connection === channel else { return }
-                self.disconnect()
+                self.disconnect(.interrupted)
             }
             connection = channel
         }
@@ -135,12 +153,12 @@ final class AppModel: ObservableObject {
         connection?.send(request) { [weak self] response in
             guard let self, self.sequence == id, self.requestedAt != nil else { return }
             guard let response, response.snapshot.helperConnected else {
-                self.disconnect()
+                self.disconnect(.noResponse)
                 return
             }
             self.requestedAt = nil
             if self.commandPending { self.commandPending = false }
-            if self.connectionFailed { self.connectionFailed = false }
+            if self.connectionFailed { self.connectionIssue = nil }
             if self.snapshot != response.snapshot {
                 self.history.append(response.snapshot)
                 self.snapshot = response.snapshot
@@ -151,7 +169,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func disconnect() {
+    private func disconnect(_ issue: ConnectionIssue) {
         sequence &+= 1
         requestedAt = nil
         connection?.invalidate()
@@ -160,7 +178,7 @@ final class AppModel: ObservableObject {
             commandPending = false
             errorMessage = "未收到操作结果，请在重新连接后检查状态。"
         }
-        if !connectionFailed { connectionFailed = true }
+        if connectionIssue != issue { connectionIssue = issue }
         guard snapshot.helperConnected else { return }
         // Retain the last known active state for the update interlock, never stale measurements.
         history.interrupt()

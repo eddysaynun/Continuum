@@ -88,7 +88,7 @@ private struct EventRow: View {
         switch event.kind {
         case .started(let policy):
             return policy.duration.title + (policy.requiresAC ? " · 仅接电" : " · 允许使用电池")
-        case .ended(.manual): return "已还原原有休眠设置"
+        case .ended(.manual): return "已停止本次合盖运行"
         case .ended: return "合盖模式已结束"
         case .protection:
             return event.recoveredAt == nil ? "休眠恢复中" : "已恢复系统休眠"

@@ -113,7 +113,17 @@ extension IntegrationChecks {
         sample.sampledAt = base.addingTimeInterval(3_000)
         emit()
         try capture("on-battery", DetailWindow(model: model), size: minimum)
+        sample.batteryPercent = 68
+        sample.hottestTemperature = 46
+        sample.sessionPolicy = SessionPolicy()
+        sample.sleepObservation = SleepObservation(disabled: true, checkedAt: base)
+        sample.sampledAt = base.addingTimeInterval(3_003)
+        emit()
+        try capture("external", MenuPopover(model: model, showDetails: {}))
+        try capture("diagnostics", DiagnosticsView(model: model))
+        if model.commandPending { channel.reply(sample) }
         channel.disconnected?()
+        try capture("diagnostics-offline", DiagnosticsView(model: model), dark: true)
         try capture("offline", DetailWindow(model: model), size: mainSize)
     }
 }

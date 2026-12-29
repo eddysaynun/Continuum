@@ -38,7 +38,9 @@ These changes are in the source tree and are absent from the 0.3.4 installer. Us
 - **History** shows the last 20 starts, stops and protection events on this Mac, including battery and temperature at the time. This history is shared across local users. Acknowledge any pending safety event before clearing it.
 - Open Settings with `⌘,` to show an icon, temperature or remaining time in the menu bar. Optional alerts for automatic stops and safety events request permission only when enabled. Alerts require the app to be running. The helper continues recording events after the app quits.
 
-The helper checks active sessions roughly every three seconds. When the app quits with no running session or pending recovery, the helper stops periodic sampling. Timers survive quitting the UI and restarting the helper, and end when the Mac reboots. Stopping manually restores the previous sleep setting. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
+The helper checks active sessions roughly every three seconds. When the app quits with no running session or pending recovery, the helper stops periodic sampling. Timers survive quitting the UI and restarting the helper, and end when the Mac reboots. Stopping manually preserves an existing sleep prohibition unless another tool has already removed it. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
+
+Choose **打开详情 → … → 运行诊断** to recheck the helper, system sleep setting and sensor availability. If sleep remains blocked after you stop Keep Awake, check other power utilities and select **复查**. **复制诊断信息** copies only versions and status to the clipboard. It does not upload the report.
 
 ## Safety defaults
 

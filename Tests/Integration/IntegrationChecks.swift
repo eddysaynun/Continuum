@@ -10,7 +10,9 @@ struct IntegrationChecks {
         }
         try checkLoginItem()
         checkClient()
+        checkDiagnostics()
         try checkProtection()
+        checkInterruptedStops()
         try checkSessions()
         try checkEvents()
         checkTrends()
