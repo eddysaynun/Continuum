@@ -3,6 +3,24 @@ import ContinuumCore
 import SwiftUI
 
 extension IntegrationChecks {
+    // A solid background can produce a valid, large PNG. Sample the interior for
+    // contrasting ink instead of depending on a particular macOS font or accent color.
+    @MainActor static func hasVisibleContent(_ bitmap: NSBitmapImageRep, rows: Range<Int>) -> Bool {
+        var light = 0
+        var dark = 0
+        let margin = bitmap.pixelsWide / 24
+        for y in stride(from: rows.lowerBound, to: rows.upperBound, by: max(1, rows.count / 56)) {
+            for x in stride(from: margin, to: bitmap.pixelsWide - margin, by: max(1, bitmap.pixelsWide / 100)) {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.7 else { continue }
+                let luma = 0.21 * color.redComponent + 0.72 * color.greenComponent + 0.07 * color.blueComponent
+                if luma < 0.4 { dark += 1 }
+                if luma > 0.6 { light += 1 }
+                if light >= 5 && dark >= 5 { return true }
+            }
+        }
+        return false
+    }
+
     /// Host the real views off screen with an in-memory channel. Never open or install the app.
     @MainActor static func render(to directory: URL) throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -22,6 +40,7 @@ extension IntegrationChecks {
             let rect = NSRect(origin: .zero, size: target)
             let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
+            defer { window.close() }
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             hosting.sizingOptions = []
             window.contentView = hosting
@@ -33,12 +52,16 @@ extension IntegrationChecks {
                 throw CocoaError(.fileWriteUnknown)
             }
             hosting.cacheDisplay(in: rect, to: bitmap)
+            let height = bitmap.pixelsHigh
+            let zones = name.hasPrefix("settings") ? [0..<(height / 2), (height / 2)..<height] : [0..<height]
+            for zone in zones {
+                precondition(hasVisibleContent(bitmap, rows: zone), "Blank view: \(name) in rows \(zone)")
+            }
             guard let data = bitmap.representation(using: .png, properties: [:]), data.count > 2_000 else {
                 throw CocoaError(.fileWriteUnknown)
             }
             try data.write(to: directory.appendingPathComponent(name + ".png"))
             print("Rendered \(name) at \(Int(target.width)) × \(Int(target.height)) pt")
-            window.close()
         }
 
         let mainSize = NSSize(width: 760, height: 370)
@@ -64,6 +87,7 @@ extension IntegrationChecks {
         emit()
         try capture("menu", MenuPopover(model: model, showDetails: {}))
         try capture("settings", ContinuumSettings(model: model))
+        try capture("settings-dark", ContinuumSettings(model: model), dark: true)
         try capture("empty", DetailWindow(model: model, selection: DetailSelection(page: .events)), size: minimum)
         let base = Date(timeIntervalSince1970: 1_800_000_000)
         sample.keepAwakeEnabled = true
@@ -144,5 +168,6 @@ extension IntegrationChecks {
         channel.disconnected?()
         try capture("diagnostics-offline", DiagnosticsView(model: model), dark: true)
         try capture("offline", DetailWindow(model: model), size: mainSize)
+        try capture("settings-offline", ContinuumSettings(model: model))
     }
 }
