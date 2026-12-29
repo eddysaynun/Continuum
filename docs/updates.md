@@ -38,7 +38,9 @@ GitHub Release 的正文取自 `docs/releases/<版本号>.md`，Sparkle 使用�
 
 正式发布默认使用 `macos-26`。如果构建任务因运行器不足被取消，先确认尚未生成同版本标签或草稿，再通过 `build_host` 选择 `xcode-27` 或 `macos-15` 重新运行。所有打包环境都要求同一提交的 CI 通过。`notes_only` 在 Intel Mac 上运行，不受此选项影响。
 
-若 Apple Silicon 队列持续不可用，可选择 `macos-26-intel`。此选项仅供 GitHub 托管的 Release 任务交叉编译。测试和隔离的 Sparkle 客户端在 Intel 上运行，SwiftPM 通过 `--arch arm64` 构建应用和后台服务。安装包仍仅支持 Apple Silicon。打包后会解开 PKG，核对安装器架构限制、两个程序的实际架构、Sparkle 的 arm64 支持及各项签名，再从挂载的 DMG 读取安装选项。Intel 构建机无法启动 arm64 程序，发布前应在 Apple Silicon 上对相同提交运行 `make test` 和 `make ui-previews`。可先使用 `dry_run` 验证云端打包和更新下载。
+若 Apple Silicon 队列持续不可用，可选择 `macos-26-intel`。此选项仅供 GitHub 托管的 Release 任务交叉编译。测试和隔离的 Sparkle 客户端在 Intel 上运行，SwiftPM 通过 `--arch arm64` 构建应用和后台服务。安装包仍仅支持 Apple Silicon。Intel 构建机无法启动 arm64 程序，发布前应在 Apple Silicon 上对相同提交运行 `make test` 和 `make ui-previews`。可先使用 `dry_run` 验证云端打包和更新下载。
+
+流水线会核对安装清单、组件版本、程序架构、签名及挂载后的文件内容。Apple Silicon 构建机直接读取整包的安装选项。Intel 构建机必须确认安装器拒绝这个仅面向 arm64 的整包，再直接读取组件选项。其他安装器错误会中止发布。
 
 云端签名使用仓库的 Actions Secret `SPARKLE_PRIVATE_KEY`，内容为 Sparkle 导出格式的单行 Base64 私钥。仅选中 Sparkle 的签名步骤读取它，由标准输入传给签名工具。维护者应限制工作流和主分支的写权限。保留本机钥匙串和独立的加密备份。
 

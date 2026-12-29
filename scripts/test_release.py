@@ -10,9 +10,38 @@ from pathlib import Path
 from unittest.mock import patch
 
 import github_release as release
+from sign_update import check_distribution
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_installer_distribution(self):
+        info = plistlib.loads((release.ROOT / "packaging/Info.plist").read_bytes())
+        version = info["CFBundleShortVersionString"]
+        template = (release.ROOT / "packaging/Distribution.xml").read_text()
+        product = template.replace(
+            ">ContinuumCore.pkg</pkg-ref>",
+            f' version="{version}">#ContinuumCore.pkg</pkg-ref>',
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            expanded = Path(directory)
+            manifest = expanded / "Distribution"
+            manifest.write_text(product)
+            check_distribution(info, expanded)
+            for before, after in (
+                ('hostArchitectures="arm64"', 'hostArchitectures="x86_64"'),
+                ('require-scripts="false"', 'require-scripts="true"'),
+                (f'min="{info["LSMinimumSystemVersion"]}"', 'min="0.0"'),
+                ('choice="continuum"', 'choice="missing"'),
+                ('id="com.edward.continuum.pkg"', 'id="wrong"'),
+                (f'version="{version}"', 'version="0.0.0"'),
+                ("#ContinuumCore.pkg", "#Other.pkg"),
+            ):
+                with self.subTest(before=before):
+                    self.assertIn(before, product)
+                    manifest.write_text(product.replace(before, after))
+                    with self.assertRaisesRegex(SystemExit, "installer distribution"):
+                        check_distribution(info, expanded)
+
     def test_sparkle_notes(self):
         notes = release.sparkle_notes(
             "## 本次更新\n\n- 合盖\n\n## What changed\n\n- Timer"

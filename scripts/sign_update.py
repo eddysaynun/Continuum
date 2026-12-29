@@ -60,10 +60,40 @@ def sign_feed(info, package, url, output, key_args, notes, *, secret=None):
     return signature
 
 
+def check_distribution(info, expanded):
+    """Check the productbuild manifest even on hosts ineligible to install it."""
+    product = ET.parse(expanded / "Distribution").getroot()
+
+    def values(path, attribute):
+        return [node.get(attribute) for node in product.findall(path)]
+
+    package_id = "com.edward.continuum.pkg"
+    version = info["CFBundleShortVersionString"]
+    systems = "volume-check/allowed-os-versions/os-version"
+    packages = [
+        (ref.get("id"), ref.get("version"), ref.text.strip())
+        for ref in product.findall("pkg-ref")
+        if ref.text and ref.text.strip()
+    ]
+    if (
+        product.tag != "installer-gui-script"
+        or values("options", "hostArchitectures") != ["arm64"]
+        or values("options", "require-scripts") != ["false"]
+        or product.find(".//script") is not None
+        or values(systems, "min") != [info["LSMinimumSystemVersion"]]
+        or values("choices-outline//line", "choice") != ["continuum"]
+        or values("choice", "id") != ["continuum"]
+        or values("choice/pkg-ref", "id") != [package_id]
+        or packages != [(package_id, version, "#ContinuumCore.pkg")]
+    ):
+        raise SystemExit("Invalid installer distribution or component selection.")
+
+
 def check_package(info, package):
     with tempfile.TemporaryDirectory() as directory:
         expanded = Path(directory) / "expanded"
         subprocess.run(["pkgutil", "--expand-full", package, expanded], check=True)
+        check_distribution(info, expanded)
         payload = expanded / "ContinuumCore.pkg/Payload"
         installed = payload / "Applications/Continuum.app/Contents/Info.plist"
         if plistlib.loads(installed.read_bytes()) != info:

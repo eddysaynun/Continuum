@@ -39,7 +39,14 @@ esac
 
 mkdir -p "$output"
 work=$(mktemp -d "$PWD/build/dmg.XXXXXXXX")
-trap 'rm -rf "$work"' EXIT
+mounted=false
+cleanup_dmg_staging() {
+  if [[ $mounted == true ]]; then
+    hdiutil detach -quiet "$work/mount" || return 1
+  fi
+  rm -rf "$work"
+}
+trap cleanup_dmg_staging EXIT
 root="$work/root"
 app="$root/Applications/Continuum.app"
 state="$root/Library/Application Support/Continuum"
@@ -110,12 +117,28 @@ hdiutil verify -quiet "$dmg"
 if [[ ${1:-} == --github ]]; then
   mkdir "$work/mount"
   hdiutil attach -quiet -readonly -nobrowse -mountpoint "$work/mount" "$dmg"
-  {
-    cmp "$pkg" "$work/mount/$name.pkg"
-    installer -showChoicesXML -pkg "$work/mount/$name.pkg" -target / >/dev/null
-  } always {
-    hdiutil detach -quiet "$work/mount"
-  }
+  mounted=true
+  inspect="$work/mount/$name.pkg"
+  cmp "$pkg" "$inspect"
+  if [[ $host_arch == x86_64 ]]; then
+    # Installer enforces the product's arm64 restriction even for read-only queries.
+    # Require that refusal on Intel, then inspect the component directly. The
+    # Sparkle smoke test validates the actual product's choice and package link.
+    if installer -showChoicesXML -pkg "$inspect" -target / >"$work/refusal.log" 2>&1; then
+      echo "An Intel host unexpectedly accepted the Apple Silicon package." >&2
+      exit 1
+    fi
+    grep -Eq "^installer: Error - Continuum can('t|’t|not) be installed on this computer[.]$" "$work/refusal.log" ||
+      { cat "$work/refusal.log" >&2; exit 1; }
+    inspect="$work/ContinuumCore.pkg"
+  fi
+  installer -showChoicesXML -pkg "$inspect" -target / >"$work/choices.plist"
+  plutil -extract 0.choiceIdentifier raw -expect string "$work/choices.plist" >/dev/null
+  if [[ $host_arch == arm64 ]]; then
+    [[ $(plutil -extract 0.childItems.0.choiceIdentifier raw "$work/choices.plist") == continuum ]]
+  fi
+  hdiutil detach -quiet "$work/mount"
+  mounted=false
 fi
 mv "$pkg" "$dmg" "$output/"
 cd "$output"

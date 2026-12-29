@@ -11,7 +11,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from sign_update import ROOT, TOOLS, sign_feed
+from sign_update import ROOT, TOOLS, check_distribution, sign_feed
 
 
 class FeedServer(http.server.BaseHTTPRequestHandler):
@@ -42,6 +42,7 @@ def test(work, server, github):
     package = ROOT / "build" / (f"github/{name}.pkg" if github else f"{name}-local.pkg")
     server.package = package.read_bytes()
     subprocess.run(["pkgutil", "--expand-full", package, work / "expanded"], check=True)
+    check_distribution(base, work / "expanded")
     payload = work / "expanded/ContinuumCore.pkg/Payload"
     contents = work / "Test.app/Contents"
     contents.mkdir(parents=True)
