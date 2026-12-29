@@ -21,9 +21,13 @@ done < "$objects"
 swiftc -target "$(uname -m)-apple-macosx15.0" -swift-version 6 -warnings-as-errors -parse-as-library -I "$bin/Modules" -I "$bin/CHIDSensors.build" \
   -F "$frameworks" -Xlinker -rpath -Xlinker "$frameworks" \
   "${core_objects[@]}" \
-  Sources/ContinuumApp/{AppModel,HelperChannel,LoginItemManager,MenuBarStatus,QuitOptions,SessionControls,UpdateController}.swift \
+  Sources/ContinuumApp/{AppModel,HelperChannel,Localization,LoginItemManager,MenuBarStatus,QuitOptions,SessionControls,UpdateController}.swift \
   Sources/ContinuumApp/{ContinuumApp,Diagnostics,EventHistory,EventNotifications,HardwareHistory,HardwareTrends,MetricStrip}.swift \
   Sources/ContinuumHelper/{HelperRuntime,ProtectionEngine,SessionTimer,SMCFanReader,SystemControl}.swift \
   Tests/Integration/*.swift -o "$work/Checks"
 codesign --force --sign - "$work/Checks"
-"$work/Checks" "$@"
+cp -R Resources/{en,zh-Hans}.lproj "$work/"
+"$work/Checks" "$@" -AppleLanguages '(zh-Hans)'
+if [[ ${1:-} == --render ]]; then
+  "$work/Checks" --render "$2/en" -AppleLanguages '(en)' -AppleLocale en_US
+fi

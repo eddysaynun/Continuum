@@ -61,7 +61,7 @@ struct MetricStrip: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .help("查看\(metric.rawValue)趋势")
+                    .help(localized("查看%@趋势", metric.title))
                 } else {
                     Panel(inset: 10) { reading(metric, compact: true) }
                 }
@@ -71,7 +71,7 @@ struct MetricStrip: View {
 
     private func reading(_ metric: HardwareMetric, compact: Bool) -> some View {
         let onAC = model.snapshot.onACPower == true
-        let title = metric == .battery && onAC ? "电量 · 接电" : metric.rawValue
+        let title = metric == .battery && onAC ? localized("电量 · 接电") : metric.title
         let warning = metric.warns(model.snapshot)
         return VStack(alignment: .leading, spacing: compact ? 5 : 9) {
             HStack(spacing: 5) {

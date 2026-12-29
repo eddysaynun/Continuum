@@ -67,13 +67,13 @@ final class AppModel: ObservableObject {
     var startBlocker: String? {
         guard snapshot.helperConnected, !snapshot.keepAwakeEnabled else { return nil }
         if snapshot.sessionPolicy?.requiresAC == true && snapshot.onACPower != true {
-            return "请接入电源"
+            return localized("请接入电源")
         }
         guard snapshot.batteryPercent != nil, snapshot.hottestTemperature != nil else {
-            return "等待读取电量和温度"
+            return localized("等待读取电量和温度")
         }
         if snapshot.batteryTooLow { return SafetyReason.lowBattery.title(reserve: snapshot.batteryReserve) }
-        if snapshot.tooHot { return "已达到温度阈值" }
+        if snapshot.tooHot { return localized("已达到温度阈值") }
         return nil
     }
 
@@ -215,7 +215,7 @@ final class AppModel: ObservableObject {
                 // The persistent status banner already explains how to retry.
                 self.errorMessage = nil
             } else if request != .snapshot || response.error != nil {
-                self.errorMessage = response.error
+                self.errorMessage = response.error.map { localized($0) }
             }
             let finishQuit = self.quitCompletion
             self.quitCompletion = nil
@@ -238,7 +238,7 @@ final class AppModel: ObservableObject {
         connection = nil
         if commandPending {
             commandPending = false
-            errorMessage = "未收到操作结果，请在重新连接后检查状态。"
+            errorMessage = localized("未收到操作结果，请在重新连接后检查状态。")
         }
         if connectionIssue != issue { connectionIssue = issue }
         guard snapshot.helperConnected else { return }

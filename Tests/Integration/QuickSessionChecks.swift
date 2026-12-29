@@ -107,21 +107,22 @@ extension IntegrationChecks {
             precondition(index >= 0 && menu.items[index].isEnabled)
             menu.performActionForItem(at: index)
         }
-        select("临时运行 30 分钟", from: menu)
+        let english = Bundle.main.preferredLocalizations.first == "en"
+        select(english ? "Run for 30 min" : "临时运行 30 分钟", from: menu)
         precondition(channel.requests.last == .startTimed(.halfHour))
         channel.reply(engine.perform(channel.requests.last!).snapshot)
-        select("临时运行 1 小时", from: menu)
+        select(english ? "Run for 1 hr" : "临时运行 1 小时", from: menu)
         precondition(channel.requests.count == 2, "stale menu replaced a running task")
         let active = quickSessionMenu(model: model) {}
-        select("延长 30 分钟", from: active)
+        select(english ? "Add 30 min" : "延长 30 分钟", from: active)
         channel.reply(engine.perform(channel.requests.last!).snapshot)
         precondition(model.snapshot.remainingSeconds == 3600)
-        select("停止合盖模式", from: active)
+        select(english ? "Stop Keep Awake" : "停止合盖模式", from: active)
         precondition(channel.requests.last == .extendSession, "old menu stopped a changed session")
-        select("停止合盖模式", from: quickSessionMenu(model: model) {})
+        select(english ? "Stop Keep Awake" : "停止合盖模式", from: quickSessionMenu(model: model) {})
         channel.reply(engine.perform(channel.requests.last!).snapshot)
         precondition(!model.snapshot.keepAwakeEnabled && !device.disabled)
-        select("打开详情", from: menu)
+        select(english ? "Open Details" : "打开详情", from: menu)
         precondition(opened == 1)
         print("Native quick-menu actions passed")
     }

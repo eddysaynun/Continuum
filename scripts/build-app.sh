@@ -18,6 +18,8 @@ fi
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources" "$bundle/Contents/Library/PrivilegedHelperTools" "$iconset"
 cp packaging/Info.plist "$bundle/Contents/Info.plist"
 cp LICENSE THIRD_PARTY_NOTICES.md "$bundle/Contents/Resources/"
+cp -R Resources/{en,zh-Hans}.lproj "$bundle/Contents/Resources/"
+plutil -lint "$bundle/Contents/Resources/"{en,zh-Hans}.lproj/Localizable.strings >/dev/null
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$bundle/Contents/Resources/Sparkle-LICENSE.txt"
 framework="$bundle/Contents/Frameworks/Sparkle.framework"
 mkdir -p "${framework:h}"

@@ -6,6 +6,8 @@ enum HardwareMetric: String, CaseIterable {
     case fan = "风扇"
     case battery = "电量"
 
+    var title: String { localized(rawValue) }
+
     func format(_ value: Double?) -> String {
         guard let value else { return "—" }
         switch self {

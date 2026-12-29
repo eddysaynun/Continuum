@@ -6,10 +6,10 @@ import UserNotifications
 extension SafetyReason {
     func title(reserve: Int?) -> String {
         switch self {
-        case .lowBattery: return "电量低于 \(reserve ?? SafetyController.batteryLimit)%"
-        case .overTemperature: return "温度达到保护阈值"
-        case .sensorUnavailable: return "关键传感器数据不可用"
-        case .stateVerificationFailed: return "休眠状态验证失败"
+        case .lowBattery: return localized("电量低于 %ld%%", reserve ?? SafetyController.batteryLimit)
+        case .overTemperature: return localized("温度达到保护阈值")
+        case .sensorUnavailable: return localized("关键传感器数据不可用")
+        case .stateVerificationFailed: return localized("休眠状态验证失败")
         }
     }
 }
@@ -17,11 +17,11 @@ extension SafetyReason {
 extension SessionEndReason {
     var title: String {
         switch self {
-        case .manual: return "手动结束"
-        case .timeLimit: return "定时结束"
-        case .unplugged: return "已断开电源"
-        case .powerUnavailable: return "无法确认供电状态"
-        case .restart: return "重启后未继续运行"
+        case .manual: return localized("手动结束")
+        case .timeLimit: return localized("定时结束")
+        case .unplugged: return localized("已断开电源")
+        case .powerUnavailable: return localized("无法确认供电状态")
+        case .restart: return localized("重启后未继续运行")
         }
     }
 }
@@ -33,9 +33,9 @@ struct EventAlert: Equatable {
 
     init(endingSoon snapshot: RuntimeSnapshot) {
         id = UUID()
-        title = "合盖模式即将结束"
-        body = snapshot.timeLabel + (snapshot.canExtendSession == true
-            ? "，可从菜单栏延长 30 分钟。" : "，请及时保存工作。")
+        title = localized("合盖模式即将结束")
+        body = localized(snapshot.canExtendSession == true
+            ? "%@，可从菜单栏延长 30 分钟。" : "%@，请及时保存工作。", snapshot.timeLabel)
     }
 
     init?(_ event: ProtectionEvent) {
@@ -44,13 +44,13 @@ struct EventAlert: Equatable {
         case .started, .ended(.manual), .ended(.restart):
             return nil
         case .ended(let reason):
-            title = "合盖模式已结束"
-            body = reason.title + "，已允许系统休眠。"
+            title = localized("合盖模式已结束")
+            body = localized("%@，已允许系统休眠。", reason.title)
         case .protection(let reason):
             title = reason.title(reserve: event.batteryReserve)
-            body = event.recoveredAt == nil
+            body = localized(event.recoveredAt == nil
                 ? "休眠尚未恢复，请保持屏幕打开。服务会自动重试。"
-                : "已恢复系统休眠。重新开启前，请在 Continuum 中确认。"
+                : "已恢复系统休眠。重新开启前，请在 Continuum 中确认。")
         }
     }
 }
@@ -136,7 +136,7 @@ final class EventNotifications: ObservableObject {
             self.requesting = false
             self.enabled = allowed
             self.defaults.set(allowed, forKey: self.preference)
-            if !allowed { self.problem = "请在系统设置的“通知”中允许 Continuum 发送通知。" }
+            if !allowed { self.problem = localized("请在系统设置的“通知”中允许 Continuum 发送通知。") }
         }
     }
 
@@ -171,7 +171,7 @@ final class EventNotifications: ObservableObject {
         let sequence = deliverySequence
         delivery.post(alert) { [weak self] posted in
             guard let self, self.enabled, self.deliverySequence == sequence else { return }
-            self.problem = posted ? nil : "通知发送失败，请检查系统通知设置。"
+            self.problem = posted ? nil : localized("通知发送失败，请检查系统通知设置。")
         }
     }
 }

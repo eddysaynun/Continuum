@@ -1,0 +1,246 @@
+/* AppModel.swift */
+"请求超时" = "Request timed out";
+"连接中断" = "Connection interrupted";
+"未收到有效回复" = "No valid response";
+"请接入电源" = "Connect power";
+"等待读取电量和温度" = "Waiting for sensors";
+"已达到温度阈值" = "Temperature limit reached";
+"未收到操作结果，请在重新连接后检查状态。" = "The helper did not confirm the action. Check the status after reconnecting.";
+
+/* Application.swift */
+"退出 Continuum" = "Quit Continuum";
+
+/* ContinuumApp.swift */
+"常规" = "General";
+"菜单栏显示" = "Menu bar display";
+"电量保护阈值" = "Battery reserve";
+"温度保护阈值" = "Temperature limit";
+"保护服务未连接" = "Helper disconnected";
+"软件更新" = "Software Update";
+"登录时启动" = "Launch at login";
+"重启后恢复不限时任务" = "Resume unlimited sessions after restart";
+"确认系统允许休眠后继续更新" = "Waiting for sleep to be allowed before updating";
+"检查更新…" = "Check for Updates…";
+"自动更新" = "Automatic updates";
+"版本记录（%@ · %@）" = "Release notes (%@ · %@)";
+"设置…" = "Settings…";
+"运行诊断…" = "Diagnostics…";
+"更多设置" = "More settings";
+"暂时无法验证休眠状态，请保持屏幕打开。" = "Sleep status is unknown. Keep the lid open.";
+"重连" = "Reconnect";
+"状态保存失败，正在重试" = "Could not save settings. Retrying…";
+"尚未确认休眠已恢复，请保持屏幕打开。" = "Sleep may still be blocked. Keep the lid open.";
+"重试" = "Retry";
+"合盖已关，其他设置仍在阻止系统休眠。" = "Keep Awake is off, but another setting still blocks sleep.";
+"休眠状态未确认，请保持屏幕打开。" = "Sleep status is unknown. Keep the lid open.";
+"复查" = "Recheck";
+"已恢复系统休眠" = "Sleep restored";
+"确认" = "Acknowledge";
+"关闭错误提示" = "Dismiss error";
+"临时运行" = "Quick timer";
+"温度保护" = "Temperature limit";
+"打开详情" = "Open Details";
+"概览" = "Overview";
+"趋势" = "Trends";
+"记录" = "History";
+"视图" = "View";
+"正在连接保护服务" = "Connecting to the helper";
+"当前读数会触发新阈值，应用后将结束合盖模式。" = "The current reading would trigger this limit and end your session.";
+"应用并结束" = "Apply and Stop";
+"取消" = "Cancel";
+"%ld 摄氏度" = "%ld degrees Celsius";
+"自动恢复休眠" = "Restore Sleep";
+"温度达到" = "Temperature at";
+"电量低于" = "Battery below";
+"电量或温度缺失" = "Missing battery or temperature";
+"%ld 秒" = "%ld sec";
+"合盖模式" = "Keep Awake";
+"延长 30 分钟" = "Add 30 min";
+"已运行 %@" = "Running for %@";
+"断开电源时结束" = "Stop if unplugged";
+"允许使用电池" = "Battery allowed";
+"%@ 结束" = "Ends at %@";
+"仅接电时运行" = "Require external power";
+"重启后恢复" = "Resume after restart";
+"重启后" = "After restart";
+"结束任务" = "End session";
+
+/* Diagnostics.swift */
+"开发构建" = "Development build";
+"保护服务" = "Helper";
+"已连接" = "Connected";
+"等待连接" = "Connecting";
+"系统休眠" = "System sleep";
+"未确认" = "Unconfirmed";
+"恢复中" = "Restoring";
+"仍被其他设置阻止" = "Blocked by another setting";
+"已禁止" = "Blocked";
+"已允许" = "Allowed";
+"已开启" = "On";
+"已关闭" = "Off";
+"电量传感器" = "Battery sensor";
+"无读数" = "No reading";
+"可用" = "Available";
+"温度传感器" = "Temperature sensor";
+"风扇转速" = "Fan speed";
+"状态保存" = "Saving settings";
+"正在重试" = "Retrying";
+"保护事件" = "Safety event";
+"待确认" = "Needs acknowledgment";
+"运行诊断" = "Diagnostics";
+"重新检查" = "Check Again";
+"请保持屏幕打开。若重连失败，请使用完整安装包重新安装应用和保护服务。" = "Keep the lid open. If reconnecting fails, reinstall Continuum and its helper using the full installer.";
+"上次检查系统休眠" = "Last sleep check";
+"已复制" = "Copied";
+"复制诊断信息" = "Copy Diagnostics";
+"完成" = "Done";
+
+/* EventHistory.swift */
+"自动结束或触发保护时通知" = "Notify on automatic stops and safety events";
+"限时任务结束前 5 分钟提醒" = "Remind me 5 minutes before a timer ends";
+"暂无运行记录" = "No sessions yet";
+"本机运行记录" = "History on this Mac";
+"清空…" = "Clear…";
+"清空这台 Mac 的所有运行记录？" = "Clear all session history on this Mac?";
+"清空记录" = "Clear History";
+"请更新保护服务以查看记录" = "Update the helper to view history";
+"无法读取运行记录" = "History unavailable";
+"开启合盖模式" = "Keep Awake started";
+"仅接电" = "External power only";
+"运行 %@" = "Ran for %@";
+"合盖模式已结束" = "Keep Awake ended";
+"休眠恢复中" = "Restoring sleep";
+"（阈值 %.0f°C）" = " (limit %.0f°C)";
+
+/* EventNotifications.swift */
+"电量低于 %ld%%" = "Battery below %ld%%";
+"温度达到保护阈值" = "Temperature limit reached";
+"关键传感器数据不可用" = "Critical sensor unavailable";
+"休眠状态验证失败" = "Sleep check failed";
+"手动结束" = "Stopped manually";
+"定时结束" = "Timer ended";
+"已断开电源" = "Power disconnected";
+"无法确认供电状态" = "Power source unknown";
+"重启后未继续运行" = "Session ended on restart";
+"合盖模式即将结束" = "Keep Awake is ending soon";
+"%@，可从菜单栏延长 30 分钟。" = "%@. You can add 30 minutes from the menu bar.";
+"%@，请及时保存工作。" = "%@. Save your work soon.";
+"%@，已允许系统休眠。" = "%@. Your Mac can sleep again.";
+"休眠尚未恢复，请保持屏幕打开。服务会自动重试。" = "Sleep is still blocked. Keep the lid open while the helper retries.";
+"已恢复系统休眠。重新开启前，请在 Continuum 中确认。" = "Sleep is restored. Acknowledge the event in Continuum before starting again.";
+"请在系统设置的“通知”中允许 Continuum 发送通知。" = "Allow notifications for Continuum in System Settings.";
+"通知发送失败，请检查系统通知设置。" = "Could not send the notification. Check your notification settings.";
+
+/* HardwareHistory.swift */
+"温度" = "Temperature";
+"风扇" = "Fan";
+"电量" = "Battery";
+
+/* HardwareTrends.swift */
+"指标" = "Metric";
+"时间范围" = "Time range";
+"近 15 分钟" = "Last 15 min";
+"近 1 小时" = "Last hour";
+"暂无%@数据" = "No %@ readings yet";
+"导出 CSV…" = "Export CSV…";
+"导出此时段的温度、风扇转速和电量" = "Export temperature, fan speed and battery readings for this period";
+"未能导出趋势，请检查保存位置后重试。" = "Could not export readings. Check the save location and try again.";
+"好" = "OK";
+"清空趋势…" = "Clear Trends…";
+"清空所有趋势" = "Clear all trends";
+"清空本次打开应用以来的所有趋势？" = "Clear all readings collected since the app opened?";
+"清空趋势" = "Clear Trends";
+"当前" = "Current";
+"最后采样" = "Last reading";
+"最低" = "Low";
+"平均" = "Average";
+"最高" = "High";
+"保护阈值 %@" = "Limit %@";
+"%@变化" = "%@ trend";
+"时间" = "Time";
+"基线" = "Baseline";
+"区段" = "Segment";
+"保护阈值" = "Limit";
+
+/* MenuBarStatus.swift */
+"仅图标" = "Icon only";
+"剩余时间" = "Time left";
+"%ld 分钟" = "%ld min";
+"%ld 小时" = "%ld hr";
+"不限时" = "Unlimited";
+"正在结束" = "Ending…";
+"剩余 %@" = "%@ left";
+"休眠状态未确认" = "Sleep status unknown";
+"系统仍禁止休眠" = "Sleep still blocked";
+"保护事件待确认" = "Review safety event";
+"设置保存失败" = "Settings not saved";
+"等待读取传感器" = "Waiting for sensors";
+"临时运行中" = "Quick timer running";
+"合盖运行中" = "Keep Awake is on";
+"上次因断电结束" = "Stopped when unplugged";
+"已就绪" = "Ready";
+"%ld秒" = "%lds";
+"%ld分" = "%ldm";
+
+/* MetricStrip.swift */
+"查看%@趋势" = "View %@ trend";
+"电量 · 接电" = "Battery · AC";
+
+/* QuitOptions.swift */
+"仍要退出 Continuum 吗？" = "Quit Continuum?";
+"合盖模式正在运行（%@）" = "Keep Awake is on (%@)";
+"仅退出应用会保留后台任务和保护，但不再发送通知。" = "Quitting only the app keeps the session and safeguards running, but stops notifications.";
+"停止任务后将继续安装更新。" = "Stopping the session will resume the update.";
+"停止并退出" = "Stop and Quit";
+"操作尚未完成，退出后无法查看结果。" = "An action is still in progress. If you quit, you won’t see its result.";
+"无法确认休眠状态，请保持屏幕打开并检查保护服务。" = "Sleep status is unknown. Keep the lid open and check the helper.";
+"休眠尚未恢复，请保持屏幕打开。后台服务将继续重试。" = "Sleep is still blocked. Keep the lid open while the helper retries.";
+"其他设置仍在阻止系统休眠。退出 Continuum 不会解除此限制。" = "Another setting is blocking sleep. Quitting Continuum will leave it in place.";
+"状态尚未保存，后台服务将继续重试。" = "Settings are not saved yet. The helper will keep trying.";
+"仅退出应用" = "Quit App Only";
+"已保留 Continuum 菜单栏入口" = "Continuum is still in the menu bar";
+"合盖模式已停止，其他设置仍在阻止系统休眠。" = "Keep Awake stopped, but another setting still blocks sleep.";
+"未能确认正常休眠。请保持屏幕打开，检查服务状态后重试。" = "Could not confirm that sleep is allowed. Keep the lid open and check the helper before trying again.";
+
+/* SessionControls.swift */
+"运行时长" = "Duration";
+"运行时长，1 到 480 分钟" = "Duration, 1 to 480 minutes";
+"分钟" = "min";
+"设定" = "Set";
+"自定…" = "Custom…";
+"重新连接" = "Reconnect";
+"重试恢复休眠" = "Retry Sleep Recovery";
+"停止合盖模式" = "Stop Keep Awake";
+"临时运行 %@" = "Run for %@";
+
+/* UpdateController.swift */
+"此更新缺少完整安装包，无法同步升级保护服务。" = "This update lacks the full installer needed to update the helper.";
+"请关闭合盖模式，确认系统允许休眠后再更新。" = "Turn off Keep Awake and confirm that sleep is allowed before updating.";
+
+/* HelperRuntime.swift */
+"不支持此操作，请同步更新应用和保护服务。" = "This action is unavailable. Update the app and helper together.";
+
+/* ProtectionEngine.swift */
+"任务或设置已变化，请核对后重试。" = "The session or settings changed. Review the current status and try again.";
+"临时运行需要先停止当前任务并指定有效时长。" = "Stop the current session and choose a valid timer duration.";
+"尚未确认系统已恢复休眠。" = "Sleep has not been confirmed yet.";
+"休眠状态已变化，请检查恢复结果后再确认。" = "Sleep settings changed. Check recovery before acknowledging this event.";
+"电量阈值应为 20% 至 80% 之间的 5% 倍数。" = "Set a battery reserve from 20% to 80% in 5% increments.";
+"温度阈值必须在 75–90°C 之间。" = "The temperature limit must be between 75°C and 90°C.";
+"请在合盖模式结束后修改运行条件。" = "Stop Keep Awake before changing session options.";
+"计时已结束，或延长后将超过 8 小时。" = "The timer ended or adding time would exceed eight hours.";
+"请先确认当前保护事件。" = "Acknowledge the current safety event first.";
+"风扇仅支持系统自动控制。" = "Only automatic fan control is available.";
+"请先处理保护事件。" = "Review the safety event before starting.";
+"请先接入电源，或关闭“仅接电时运行”。" = "Connect power or turn off “Require external power”.";
+"电量或温度暂时不可用。" = "Battery or temperature readings are temporarily unavailable.";
+"开启失败，已触发休眠保护。" = "Keep Awake could not start. Sleep protection was triggered.";
+"未能恢复原来的休眠设置。" = "Could not restore the previous sleep setting.";
+"设置保存失败，请检查磁盘空间后重试。" = "Could not save settings. Check available disk space and try again.";
+
+/* SystemControl.swift */
+"系统电源命令超时。" = "The power command timed out.";
+"未能完整读取系统电源命令的结果。" = "Could not read the full result of the power command.";
+"无法读取系统休眠状态。" = "Could not read the system sleep setting.";
+"未能开启合盖模式。" = "Could not turn on Keep Awake.";
+"未能恢复系统休眠。" = "Could not restore system sleep.";

@@ -14,7 +14,7 @@ struct HardwareTrends: View {
             HStack {
                 Picker("指标", selection: $metric) {
                     ForEach(HardwareMetric.allCases, id: \.self) { metric in
-                        Text(metric.rawValue).tag(metric)
+                        Text(metric.title).tag(metric)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -35,7 +35,7 @@ struct HardwareTrends: View {
                            threshold: threshold, height: height)
                     .id(metric.rawValue + String(range.rawValue))
             } else {
-                ContentUnavailableView("暂无\(metric.rawValue)数据", systemImage: "chart.xyaxis.line")
+                ContentUnavailableView(localized("暂无%@数据", metric.title), systemImage: "chart.xyaxis.line")
                     .frame(height: 210)
             }
         }
@@ -126,7 +126,7 @@ private struct TrendChart: View {
                 if let selection {
                     Text(selection.date, format: .dateTime.hour().minute().second())
                 } else {
-                    Text(connected ? "当前" : "最后采样")
+                    Text(localized(connected ? "当前" : "最后采样"))
                 }
                 Text(metric.format(selection?.value ?? trend.current))
                     .font(.system(.title2, design: .rounded, weight: .semibold))
@@ -141,7 +141,7 @@ private struct TrendChart: View {
                 HStack(spacing: 6) {
                     Line().stroke(.orange, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
                         .frame(width: 24, height: 2)
-                    Text("保护阈值 " + metric.format(threshold))
+                    Text(localized("保护阈值 %@", metric.format(threshold)))
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -179,12 +179,12 @@ private struct TrendChart: View {
                         }
                 }
             }
-            .accessibilityLabel("\(metric.rawValue)变化")
+            .accessibilityLabel(localized("%@变化", metric.title))
     }
 
     private func statistic(_ label: String, _ value: Double) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label)
+            Text(localized(label))
             Text(metric.format(value)).fontWeight(.medium).foregroundStyle(.primary)
         }
     }
@@ -193,12 +193,12 @@ private struct TrendChart: View {
         let baseline = yDomain.lowerBound
         return Chart {
             AreaPlot(trend.points, x: .value("时间", \.date),
-                     yStart: .value("基线", baseline), yEnd: .value(metric.rawValue, \.value),
+                     yStart: .value("基线", baseline), yEnd: .value(metric.title, \.value),
                      series: .value("区段", \.segment))
                 .foregroundStyle(LinearGradient(colors: [color.opacity(0.20), color.opacity(0.01)],
                                                  startPoint: .top, endPoint: .bottom))
                 .accessibilityHidden(true)
-            LinePlot(trend.points, x: .value("时间", \.date), y: .value(metric.rawValue, \.value),
+            LinePlot(trend.points, x: .value("时间", \.date), y: .value(metric.title, \.value),
                      series: .value("区段", \.segment))
                 .foregroundStyle(color)
                 .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
@@ -212,7 +212,7 @@ private struct TrendChart: View {
                     .foregroundStyle(.secondary)
             }
             if let point = selection ?? trend.points.last {
-                PointMark(x: .value("时间", point.date), y: .value(metric.rawValue, point.value))
+                PointMark(x: .value("时间", point.date), y: .value(metric.title, point.value))
                     .symbolSize(45)
                     .foregroundStyle(color)
             }

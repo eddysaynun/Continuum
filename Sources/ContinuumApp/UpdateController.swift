@@ -48,12 +48,12 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
         // A bundle-only update would leave the privileged helper and client requirement behind.
         guard item.installationType == "package" else {
             throw NSError(domain: "Continuum.Update", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "此更新缺少完整安装包，无法同步升级保护服务。"
+                NSLocalizedDescriptionKey: String(localized: "此更新缺少完整安装包，无法同步升级保护服务。")
             ])
         }
         guard !keepAwakeEnabled() else {
             throw NSError(domain: "Continuum.Update", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "请关闭合盖模式，确认系统允许休眠后再更新。"
+                NSLocalizedDescriptionKey: String(localized: "请关闭合盖模式，确认系统允许休眠后再更新。")
             ])
         }
     }

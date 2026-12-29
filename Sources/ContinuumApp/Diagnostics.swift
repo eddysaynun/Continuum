@@ -10,8 +10,8 @@ struct DiagnosticReport {
         let value: String
         var id: String { title }
         init(_ title: String, _ value: String) {
-            self.title = title
-            self.value = value
+            self.title = localized(title)
+            self.value = localized(value)
         }
     }
 
@@ -65,7 +65,7 @@ struct DiagnosticsView: View {
             HStack {
                 Text("运行诊断").font(.headline)
                 Spacer()
-                Button(model.snapshot.helperConnected ? "重新检查" : "重连") {
+                Button(localized(model.snapshot.helperConnected ? "重新检查" : "重连")) {
                     copied = false
                     model.inspectStatus()
                 }
@@ -92,7 +92,7 @@ struct DiagnosticsView: View {
                 .font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                Button(copied ? "已复制" : "复制诊断信息") {
+                Button(localized(copied ? "已复制" : "复制诊断信息")) {
                     let clipboard = NSPasteboard.general
                     clipboard.clearContents()
                     copied = clipboard.setString(report.text, forType: .string)

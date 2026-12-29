@@ -51,7 +51,7 @@ struct EventHistory: View {
                 }
             }
         } else {
-            ContentUnavailableView(model.snapshot.helperConnected ? "请更新保护服务以查看记录" : "无法读取运行记录",
+            ContentUnavailableView(localized(model.snapshot.helperConnected ? "请更新保护服务以查看记录" : "无法读取运行记录"),
                                    systemImage: "clock.badge.exclamationmark")
                 .frame(minHeight: 200)
         }
@@ -84,7 +84,7 @@ private struct EventRow: View {
 
     private var title: String {
         switch event.kind {
-        case .started: return "开启合盖模式"
+        case .started: return localized("开启合盖模式")
         case .ended(let reason): return reason.title
         case .protection(let reason): return reason.title(reserve: event.batteryReserve)
         }
@@ -93,12 +93,12 @@ private struct EventRow: View {
     private var detail: String {
         switch event.kind {
         case .started(let policy):
-            return policy.duration.title + (policy.requiresAC ? " · 仅接电" : " · 允许使用电池")
+            return policy.duration.title + " · " + localized(policy.requiresAC ? "仅接电" : "允许使用电池")
         case .ended:
-            return event.elapsedSeconds.map { "运行 " + durationLabel(seconds: $0) } ?? "合盖模式已结束"
+            return event.elapsedSeconds.map { localized("运行 %@", durationLabel(seconds: $0)) } ?? localized("合盖模式已结束")
         case .protection:
-            let status = event.recoveredAt == nil ? "休眠恢复中" : "已恢复系统休眠"
-            return event.elapsedSeconds.map { "运行 " + durationLabel(seconds: $0) + " · " + status } ?? status
+            let status = localized(event.recoveredAt == nil ? "休眠恢复中" : "已恢复系统休眠")
+            return event.elapsedSeconds.map { localized("运行 %@", durationLabel(seconds: $0)) + " · " + status } ?? status
         }
     }
 
@@ -108,7 +108,7 @@ private struct EventRow: View {
         if let temperature = event.hottestTemperature {
             var temperatureText = String(format: "%.1f°C", temperature)
             if case .protection(.overTemperature) = event.kind {
-                temperatureText += String(format: "（阈值 %.0f°C）", event.thermalLimit)
+                temperatureText += localized("（阈值 %.0f°C）", event.thermalLimit)
             }
             parts.append(temperatureText)
         }

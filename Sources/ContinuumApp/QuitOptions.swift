@@ -28,26 +28,26 @@ enum QuitPrompt: Equatable {
     func ask() -> QuitChoice {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "仍要退出 Continuum 吗？"
+        alert.messageText = localized("仍要退出 Continuum 吗？")
         switch self {
         case .active(let time, let waiting):
-            alert.messageText = "合盖模式正在运行（\(time)）"
-            alert.informativeText = "仅退出应用会保留后台任务和保护，但不再发送通知。" +
-                (waiting ? "停止任务后将继续安装更新。" : "")
-            alert.addButton(withTitle: "停止并退出").keyEquivalent = ""
+            alert.messageText = localized("合盖模式正在运行（%@）", time)
+            alert.informativeText = localized("仅退出应用会保留后台任务和保护，但不再发送通知。") +
+                (waiting ? "\n" + localized("停止任务后将继续安装更新。") : "")
+            alert.addButton(withTitle: localized("停止并退出")).keyEquivalent = ""
         case .busy:
-            alert.informativeText = "操作尚未完成，退出后无法查看结果。"
+            alert.informativeText = localized("操作尚未完成，退出后无法查看结果。")
         case .unknown:
-            alert.informativeText = "无法确认休眠状态，请保持屏幕打开并检查保护服务。"
+            alert.informativeText = localized("无法确认休眠状态，请保持屏幕打开并检查保护服务。")
         case .recovering:
-            alert.informativeText = "休眠尚未恢复，请保持屏幕打开。后台服务将继续重试。"
+            alert.informativeText = localized("休眠尚未恢复，请保持屏幕打开。后台服务将继续重试。")
         case .external:
-            alert.informativeText = "其他设置仍在阻止系统休眠。退出 Continuum 不会解除此限制。"
+            alert.informativeText = localized("其他设置仍在阻止系统休眠。退出 Continuum 不会解除此限制。")
         case .unsaved:
-            alert.informativeText = "状态尚未保存，后台服务将继续重试。"
+            alert.informativeText = localized("状态尚未保存，后台服务将继续重试。")
         }
-        alert.addButton(withTitle: "仅退出应用").keyEquivalent = ""
-        alert.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: localized("仅退出应用")).keyEquivalent = ""
+        alert.addButton(withTitle: localized("取消")).keyEquivalent = "\u{1b}"
         let choice = alert.runModal()
         if case .active = self {
             if choice == .alertFirstButtonReturn { return .stopAndQuit }
@@ -65,10 +65,10 @@ extension AppModel {
         requestUserQuit(choose: { $0.ask() }, terminate: { NSApp.terminate(nil) }) { external in
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "已保留 Continuum 菜单栏入口"
+            alert.messageText = localized("已保留 Continuum 菜单栏入口")
             alert.informativeText = external
-                ? "合盖模式已停止，其他设置仍在阻止系统休眠。"
-                : "未能确认正常休眠。请保持屏幕打开，检查服务状态后重试。"
+                ? localized("合盖模式已停止，其他设置仍在阻止系统休眠。")
+                : localized("未能确认正常休眠。请保持屏幕打开，检查服务状态后重试。")
             alert.runModal()
         }
     }

@@ -6,8 +6,8 @@ extension SessionDuration {
     static let quickChoices: [Self] = [.fifteenMinutes, .halfHour, .hour, .twoHours]
 
     var title: String {
-        if self == .unlimited { return "不限时" }
-        return rawValue.isMultiple(of: 60) ? "\(rawValue / 60) 小时" : "\(rawValue) 分钟"
+        if self == .unlimited { return localized("不限时") }
+        return rawValue.isMultiple(of: 60) ? localized("%ld 小时", rawValue / 60) : localized("%ld 分钟", rawValue)
     }
 
     init?(userEntry: String) {
@@ -107,28 +107,28 @@ func quickSessionMenu(model: AppModel, showDetails: @escaping () -> Void) -> NSM
     let status = snapshot.keepAwakeEnabled && snapshot.helperConnected ? title + " · " + snapshot.timeLabel : title
     menu.addItem(withTitle: status, action: nil, keyEquivalent: "").isEnabled = false
     if !snapshot.helperConnected {
-        menu.addItem(SessionMenuItem("重新连接", perform: model.reconnect))
+        menu.addItem(SessionMenuItem(localized("重新连接"), perform: model.reconnect))
     } else if model.canConfigure {
         if snapshot.sleepRecoveryPending == true {
-            menu.addItem(action("重试恢复休眠") {
+            menu.addItem(action(localized("重试恢复休眠")) {
                 guard model.snapshot.sleepRecoveryPending == true else { return }
                 model.setKeepAwake(false)
             })
         } else if snapshot.keepAwakeEnabled {
             if snapshot.canExtendSession == true {
-                menu.addItem(action("延长 30 分钟", model.extendSession))
+                menu.addItem(action(localized("延长 30 分钟"), model.extendSession))
             }
-            menu.addItem(action("停止合盖模式") {
+            menu.addItem(action(localized("停止合盖模式")) {
                 guard model.snapshot.keepAwakeEnabled else { return }
                 model.setKeepAwake(false)
             })
         } else if model.canStartTimed {
             for choice in SessionDuration.quickChoices {
-                menu.addItem(action("临时运行 " + choice.title) { model.startTimed(choice) })
+                menu.addItem(action(localized("临时运行 %@", choice.title)) { model.startTimed(choice) })
             }
         }
     }
     menu.addItem(.separator())
-    menu.addItem(SessionMenuItem("打开详情", perform: showDetails))
+    menu.addItem(SessionMenuItem(localized("打开详情"), perform: showDetails))
     return menu
 }

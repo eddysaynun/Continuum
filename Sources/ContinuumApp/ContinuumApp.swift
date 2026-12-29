@@ -75,7 +75,7 @@ private struct UpdateOptions: View {
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
-            Link("版本记录（\(version) · \(build)）", destination: releases)
+            Link(localized("版本记录（%@ · %@）", version, build), destination: releases)
         }
     }
 }
@@ -132,9 +132,9 @@ private struct StatusBanners: View {
         } else if model.snapshot.sleepBlockedExternally || model.snapshot.sleepCheckFailed == true {
             HStack(spacing: 10) {
                 Image(systemName: "moon.zzz").foregroundStyle(.orange)
-                Text(model.snapshot.sleepBlockedExternally
+                Text(localized(model.snapshot.sleepBlockedExternally
                      ? "合盖已关，其他设置仍在阻止系统休眠。"
-                     : "休眠状态未确认，请保持屏幕打开。").font(.callout)
+                     : "休眠状态未确认，请保持屏幕打开。")).font(.callout)
                 Spacer()
                 Button("复查", action: model.inspectStatus).disabled(!model.canConfigure)
             }
@@ -241,7 +241,7 @@ struct DetailWindow: View {
             IdentityHeader(snapshot: model.snapshot) {
                 Picker("视图", selection: $selection.page) {
                     ForEach(DetailPage.allCases, id: \.self) { page in
-                        Text(page.rawValue).tag(page)
+                        Text(localized(page.rawValue)).tag(page)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -415,7 +415,7 @@ private struct ThermalSlider: View {
             }
             .disabled(!model.canConfigure)
             .accessibilityLabel("温度保护阈值")
-            .accessibilityValue("\(Int(value)) 摄氏度")
+            .accessibilityValue(localized("%ld 摄氏度", Int(value)))
             Text("\(Int(value))°C").monospacedDigit()
         }
         .modifier(ConfirmLimitChange(model: model, change: $confirm))
@@ -452,7 +452,7 @@ private struct ProtectionCard: View {
             HStack {
                 Text("电量或温度缺失").foregroundStyle(.secondary)
                 Spacer()
-                Text("\(Int(SafetyController.staleInterval)) 秒").monospacedDigit()
+                Text(localized("%ld 秒", Int(SafetyController.staleInterval))).monospacedDigit()
             }
             .frame(height: 24)
         }
@@ -492,15 +492,16 @@ private struct LidModeCard: View {
                             Button("延长 30 分钟", action: model.extendSession)
                                 .disabled(!model.canConfigure)
                         } else if snapshot.remainingSeconds == nil, let elapsed = snapshot.elapsedSeconds {
-                            Text("已运行 " + durationLabel(seconds: elapsed)).monospacedDigit()
+                            Text(localized("已运行 %@", durationLabel(seconds: elapsed))).monospacedDigit()
                         }
                     }
                     .frame(height: 24)
                     HStack {
-                        Label(policy.requiresAC ? "断开电源时结束" : "允许使用电池", systemImage: "powerplug")
+                        Label(localized(policy.requiresAC ? "断开电源时结束" : "允许使用电池"), systemImage: "powerplug")
                         Spacer()
                         if let seconds = snapshot.remainingSeconds, seconds > 0 {
-                            Text("\(Date.now.addingTimeInterval(Double(seconds)), format: .dateTime.hour().minute()) 结束")
+                            let end = Date.now.addingTimeInterval(Double(seconds))
+                            Text(localized("%@ 结束", end.formatted(.dateTime.hour().minute())))
                                 .monospacedDigit()
                         }
                     }

@@ -32,10 +32,17 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 
 These changes are in the source tree and are absent from the 0.3.4 installer. Use a matching app and helper.
 
+The app follows the macOS language preference for Continuum. English and Simplified Chinese are available for the interface, diagnostics and notifications.
+
+<p align="center">
+  <img src="Assets/Overview-en.png" width="760" alt="Continuum overview with a timed session and automatic sleep limits">
+  <br><em>Development build with simulated readings</em>
+</p>
+
 - Set the duration before starting Keep Awake in the overview or menu bar. The default is unlimited. Pick a preset or enter 1–480 minutes. Extend a running timer by 30 minutes at a time, up to 8 hours total. Extensions apply to that session only.
-- For a one-off timer, right-click the menu bar icon or use **临时运行** in the popover. Choose 15 or 30 minutes, or 1 or 2 hours. This keeps the saved duration and uses the same AC and safety rules.
+- For a one-off timer, right-click the menu bar icon or use **Quick timer** in the popover. Choose 15 or 30 minutes, or 1 or 2 hours. This keeps the saved duration and uses the same AC and safety rules.
 - When a session is active, choose **Stop and Quit** or **Quit App Only** from the quit dialog (also available with `⌘Q`). The first waits for sleep verification. The second leaves the session and protection running without notifications.
-- **AC only** is off by default. When enabled, the helper requires external power to start. It ends the session on the next check if power is disconnected or cannot be verified. Reconnecting power leaves Keep Awake off.
+- **Require external power** is off by default. When enabled, the helper requires external power to start. It ends the session on the next check if power is disconnected or cannot be verified. Reconnecting power leaves Keep Awake off.
 - Adjust the battery reserve from 20% to 80% in 5% increments in the overview or Settings. If a new battery or thermal threshold would immediately stop an active session, the app asks for confirmation first.
 - Select a temperature, fan speed, or battery reading to inspect the last 15 minutes or hour. Hover to see individual readings. Gaps indicate missing data. Export the selected interval as a CSV with UTC timestamps, temperatures (°C), fan speeds (RPM), and battery percentages. The app keeps trends in memory until you clear them or quit. Clearing trends leaves the shared event history intact.
 - **History** shows the last 20 starts, stops and protection events on this Mac, including readings and measured session durations when available. This history is shared across local users. Acknowledge any pending safety event before clearing it.
@@ -43,7 +50,7 @@ These changes are in the source tree and are absent from the 0.3.4 installer. Us
 
 The helper checks active sessions roughly every three seconds. When the app quits with no running session or pending recovery, the helper stops periodic sampling. Timers survive closing just the UI and restarting the helper. They end when the Mac reboots. Stopping manually preserves an existing sleep prohibition unless another tool has already removed it. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
 
-Choose **打开详情 → … → 运行诊断** to recheck the helper, system sleep setting and sensor availability. If sleep remains blocked after you stop Keep Awake, check other power utilities and select **复查**. **复制诊断信息** copies only versions and status to the clipboard. It does not upload the report.
+Choose **Open Details → … → Diagnostics** to recheck the helper, system sleep setting and sensor availability. If sleep remains blocked after you stop Keep Awake, check other power utilities and select **Recheck**. **Copy Diagnostics** copies only versions and status to the clipboard. It does not upload the report.
 
 ## Safety defaults
 
@@ -103,7 +110,7 @@ Enter your administrator password when prompted. Continuum opens its main window
 
 ## Update the app and helper
 
-Choose **打开详情 → … → 检查更新** to check manually. Enable **自动更新** to let Sparkle check about every 24 hours while the app runs and download eligible updates in the background. This is off by default. If you previously enabled checks only, opt in again to allow downloads. **版本记录** shows the current version and opens GitHub Releases.
+Choose **Open Details → … → Check for Updates** (打开详情 → … → 检查更新 in 0.3.4) to check manually. Enable **Automatic updates** (自动更新) to let Sparkle check about every 24 hours while the app runs and download eligible updates in the background. This is off by default. If you previously enabled checks only, opt in again to allow downloads. **Release notes** (版本记录) shows the current version and opens GitHub Releases.
 
 Manual checks ask before downloading the complete PKG. Sparkle verifies the signed feed and package. macOS still requires administrator authorization for installation. Keep Awake delays updates. Version 0.3.4 (build 14) is the first release available through the Sparkle feed. If your version does not include Sparkle, install the DMG once to enable in-app updates.
 

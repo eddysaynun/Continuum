@@ -24,6 +24,7 @@ extension IntegrationChecks {
     /// Host the real views off screen with an in-memory channel. Never open or install the app.
     @MainActor static func render(to directory: URL) throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        checkLocalizedUI(english: CommandLine.arguments.contains("(en)"))
         checkNativeMenu()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let channel = TestChannel()
@@ -35,7 +36,9 @@ extension IntegrationChecks {
 
         @MainActor func capture<Content: View>(_ name: String, _ content: Content,
                                               size: NSSize? = nil, dark: Bool = false) throws {
-            let hosting = NSHostingView(rootView: content.environment(\.colorScheme, dark ? .dark : .light))
+            let hosting = NSHostingView(rootView: content
+                .environment(\.colorScheme, dark ? .dark : .light)
+                .environment(\.appearsActive, true))
             let target = size ?? hosting.fittingSize
             let rect = NSRect(origin: .zero, size: target)
             let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
