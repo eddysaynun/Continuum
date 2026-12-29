@@ -13,6 +13,7 @@ struct IntegrationChecks {
         checkDiagnostics()
         try checkProtection()
         checkInterruptedStops()
+        try checkReserve()
         try checkSessions()
         try checkEvents()
         checkTrends()

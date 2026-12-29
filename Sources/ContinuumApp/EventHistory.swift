@@ -80,7 +80,7 @@ private struct EventRow: View {
         switch event.kind {
         case .started: return "开启合盖模式"
         case .ended(let reason): return reason.title
-        case .protection(let reason): return reason.title
+        case .protection(let reason): return reason.title(reserve: event.batteryReserve)
         }
     }
 

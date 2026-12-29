@@ -16,14 +16,16 @@ public struct ProtectionEvent: Identifiable, Codable, Equatable, Sendable {
     public let batteryPercent: Double?
     public let hottestTemperature: Double?
     public let thermalLimit: Double
+    public let batteryReserve: Int?
     public var recoveredAt: Date?
 
-    public init(date: Date, kind: Kind, sample: SensorSample, thermalLimit: Double) {
+    public init(date: Date, kind: Kind, sample: SensorSample, thermalLimit: Double, batteryReserve: Int? = nil) {
         id = UUID()
         self.date = date
         self.kind = kind
         batteryPercent = sample.batteryPercent
         hottestTemperature = sample.hottestTemperature
         self.thermalLimit = thermalLimit
+        self.batteryReserve = batteryReserve
     }
 }

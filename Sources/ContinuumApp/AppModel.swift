@@ -62,11 +62,11 @@ final class AppModel: ObservableObject {
         if snapshot.sessionPolicy?.requiresAC == true && snapshot.onACPower != true {
             return "请接入电源"
         }
-        guard let battery = snapshot.batteryPercent, let temperature = snapshot.hottestTemperature else {
+        guard snapshot.batteryPercent != nil, snapshot.hottestTemperature != nil else {
             return "等待读取电量和温度"
         }
-        if battery < SafetyController.batteryLimit { return "电量低于 20%" }
-        if temperature >= snapshot.thermalLimit { return "已达到温度阈值" }
+        if snapshot.batteryTooLow { return SafetyReason.lowBattery.title(reserve: snapshot.batteryReserve) }
+        if snapshot.tooHot { return "已达到温度阈值" }
         return nil
     }
 
@@ -97,6 +97,10 @@ final class AppModel: ObservableObject {
     func setKeepAwake(_ enabled: Bool) { send(.setKeepAwake(enabled)) }
     func acknowledgeSafety() { send(.acknowledgeSafety) }
     func setThermalLimit(_ value: Double) { send(.setThermalLimit(value)) }
+    func setBatteryReserve(_ percent: Int) {
+        guard snapshot.batteryReserve != nil else { return }
+        send(.setBatteryReserve(percent))
+    }
     func setRestoreAfterReboot(_ enabled: Bool) { send(.setRestoreAfterReboot(enabled)) }
     func setDuration(_ duration: SessionDuration) {
         guard var policy = snapshot.sessionPolicy, !snapshot.keepAwakeEnabled else { return }
@@ -186,6 +190,7 @@ final class AppModel: ObservableObject {
                                       thermalLimit: snapshot.thermalLimit,
                                       restoreAfterReboot: snapshot.restoreAfterReboot)
         offline.sleepRecoveryPending = snapshot.sleepRecoveryPending
+        offline.batteryReserve = snapshot.batteryReserve
         snapshot = offline
     }
 }

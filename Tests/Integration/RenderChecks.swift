@@ -45,6 +45,7 @@ extension IntegrationChecks {
         var sample = RuntimeSnapshot(batteryPercent: 82, onACPower: true, hottestTemperature: 54,
                                      fanRPM: 2300, helperConnected: true)
         sample.sessionPolicy = SessionPolicy()
+        sample.batteryReserve = 20
         sample.events = []
         @MainActor func emit() {
             model.refresh()
@@ -59,6 +60,7 @@ extension IntegrationChecks {
         try capture("empty", DetailWindow(model: model, selection: DetailSelection(page: .events)), size: minimum)
         let base = Date(timeIntervalSince1970: 1_800_000_000)
         sample.keepAwakeEnabled = true
+        sample.batteryReserve = 35
         sample.remainingSeconds = 2_124
         sample.canExtendSession = true
         sample.sessionPolicy?.requiresAC = true

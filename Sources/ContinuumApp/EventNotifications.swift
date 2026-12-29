@@ -4,9 +4,9 @@ import Foundation
 import UserNotifications
 
 extension SafetyReason {
-    var title: String {
+    func title(reserve: Int?) -> String {
         switch self {
-        case .lowBattery: return "电量低于 20%"
+        case .lowBattery: return "电量低于 \(reserve ?? SafetyController.batteryLimit)%"
         case .overTemperature: return "温度达到保护阈值"
         case .sensorUnavailable: return "关键传感器数据不可用"
         case .stateVerificationFailed: return "休眠状态验证失败"
@@ -40,7 +40,7 @@ struct EventAlert: Equatable {
             title = "合盖模式已结束"
             body = reason.title + "，已允许系统休眠。"
         case .protection(let reason):
-            title = reason.title
+            title = reason.title(reserve: event.batteryReserve)
             body = event.recoveredAt == nil
                 ? "休眠尚未恢复，请保持屏幕打开。服务会自动重试。"
                 : "已恢复系统休眠。重新开启前，请在 Continuum 中确认。"

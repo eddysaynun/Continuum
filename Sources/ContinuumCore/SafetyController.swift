@@ -24,7 +24,8 @@ public struct SensorSample: Equatable, Sendable {
 }
 
 public struct SafetyController: Equatable, Sendable {
-    public static let batteryLimit = 20.0
+    public static let batteryLimit = 20
+    public static let batteryReserves = Array(stride(from: batteryLimit, through: 80, by: 5))
     public static let minimumThermalLimit = 75.0
     public static let maximumThermalLimit = 90.0
     public static let staleInterval = 15.0
@@ -32,19 +33,26 @@ public struct SafetyController: Equatable, Sendable {
     public private(set) var keepAwakeRequested = false
     public private(set) var latchedReason: SafetyReason?
     public private(set) var thermalLimit: Double
+    public private(set) var batteryReserve: Int
 
     private var monitoringStartedAt: TimeInterval?
     private var lastBatteryAt: TimeInterval?
     private var lastTemperatureAt: TimeInterval?
 
-    public init(thermalLimit: Double = 85, latchedReason: SafetyReason? = nil) {
+    public init(thermalLimit: Double = 85, batteryReserve: Int? = nil, latchedReason: SafetyReason? = nil) {
         self.thermalLimit = Self.clampedThermalLimit(thermalLimit)
+        self.batteryReserve = batteryReserve.flatMap { Self.batteryReserves.contains($0) ? $0 : nil } ?? Self.batteryLimit
         self.latchedReason = latchedReason
     }
 
     public static func clampedThermalLimit(_ value: Double) -> Double {
         guard value.isFinite else { return 85 }
         return min(max(value, minimumThermalLimit), maximumThermalLimit)
+    }
+
+    public mutating func setBatteryReserve(_ percent: Int) {
+        guard Self.batteryReserves.contains(percent) else { return }
+        batteryReserve = percent
     }
 
     public mutating func setThermalLimit(_ value: Double) {
@@ -76,7 +84,7 @@ public struct SafetyController: Equatable, Sendable {
         if sample.hottestTemperature != nil { lastTemperatureAt = time }
         guard keepAwakeRequested else { return .none }
 
-        if let battery = sample.batteryPercent, battery < Self.batteryLimit {
+        if let battery = sample.batteryPercent, battery < Double(batteryReserve) {
             return trip(.lowBattery)
         }
         if let temperature = sample.hottestTemperature, temperature >= thermalLimit {

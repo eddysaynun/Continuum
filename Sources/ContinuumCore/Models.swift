@@ -78,6 +78,10 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var hottestTemperature: Double?
     public var fanRPM: Int?
     public var thermalLimit: Double
+    public var batteryReserve: Int?
+    public var batteryLimit: Int { batteryReserve ?? SafetyController.batteryLimit }
+    public var batteryTooLow: Bool { batteryPercent.map { $0 < Double(batteryLimit) } ?? false }
+    public var tooHot: Bool { hottestTemperature.map { $0 >= thermalLimit } ?? false }
     public var safetyReason: String?
     public var sleepRecoveryPending: Bool?
     public var sleepObservation: SleepObservation?
@@ -135,6 +139,7 @@ public enum HelperRequest: Codable, Equatable, Sendable {
     case setKeepAwake(Bool)
     case acknowledgeSafety
     case setThermalLimit(Double)
+    case setBatteryReserve(Int)
     case setRestoreAfterReboot(Bool)
     case setSessionPolicy(SessionPolicy)
     case extendSession

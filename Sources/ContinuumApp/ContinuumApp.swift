@@ -15,6 +15,9 @@ struct ContinuumSettings: View {
                     }
                 }
                 NotificationOptions(notices: model.notices)
+                if model.snapshot.helperConnected, model.snapshot.batteryReserve != nil {
+                    LabeledContent("电量保护阈值") { BatteryReservePicker(model: model) }
+                }
                 LabeledContent("温度保护阈值") {
                     if model.snapshot.helperConnected {
                         ThermalSlider(model: model)
@@ -32,7 +35,7 @@ struct ContinuumSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 430)
+        .frame(width: 460, height: 470)
     }
 }
 
@@ -134,7 +137,8 @@ private struct StatusBanners: View {
                 Image(systemName: "shield.lefthalf.filled")
                 VStack(alignment: .leading, spacing: 2) {
                     Text("已恢复系统休眠").fontWeight(.medium)
-                    Text(SafetyReason(rawValue: reason)?.title ?? reason).font(.caption)
+                    Text(SafetyReason(rawValue: reason)?.title(reserve: model.snapshot.events?.first?.batteryReserve) ?? reason)
+                        .font(.caption)
                 }
                 Spacer()
                 Button("确认") { model.acknowledgeSafety() }.disabled(!model.canConfigure)
@@ -319,9 +323,68 @@ struct Panel<Content: View>: View {
     }
 }
 
+enum LimitChange: Equatable {
+    case battery(Int)
+    case temperature(Double)
+
+    func wouldEnd(_ snapshot: RuntimeSnapshot) -> Bool {
+        guard snapshot.keepAwakeEnabled else { return false }
+        switch self {
+        case .battery(let percent):
+            return snapshot.batteryPercent.map { $0 < Double(percent) } ?? false
+        case .temperature(let degrees):
+            return snapshot.hottestTemperature.map { $0 >= degrees } ?? false
+        }
+    }
+
+    @MainActor func apply(to model: AppModel) {
+        switch self {
+        case .battery(let percent): model.setBatteryReserve(percent)
+        case .temperature(let degrees): model.setThermalLimit(degrees)
+        }
+    }
+}
+
+private struct ConfirmLimitChange: ViewModifier {
+    @ObservedObject var model: AppModel
+    @Binding var change: LimitChange?
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "当前读数会触发新阈值，应用后将结束合盖模式。",
+            isPresented: Binding(get: { change != nil }, set: { if !$0 { change = nil } }),
+            titleVisibility: .visible, presenting: change
+        ) { selection in
+            Button("应用并结束", role: .destructive) { selection.apply(to: model) }
+                .disabled(!model.canConfigure)
+            Button("取消", role: .cancel) {}
+        }
+    }
+}
+
+private struct BatteryReservePicker: View {
+    @ObservedObject var model: AppModel
+    @State private var confirm: LimitChange?
+
+    var body: some View {
+        Picker("电量保护阈值", selection: Binding(get: { model.snapshot.batteryLimit }, set: { percent in
+            let change = LimitChange.battery(percent)
+            if change.wouldEnd(model.snapshot) { confirm = change } else { change.apply(to: model) }
+        })) {
+            ForEach(SafetyController.batteryReserves, id: \.self) { percent in
+                Text("\(percent)%").tag(percent)
+            }
+        }
+        .labelsHidden().fixedSize()
+        .disabled(!model.canConfigure)
+        .modifier(ConfirmLimitChange(model: model, change: $confirm))
+    }
+}
+
 private struct ThermalSlider: View {
     @ObservedObject var model: AppModel
     @State private var draft: Double?
+    @State private var confirm: LimitChange?
 
     var body: some View {
         let value = draft ?? model.snapshot.thermalLimit
@@ -330,7 +393,8 @@ private struct ThermalSlider: View {
                    in: SafetyController.minimumThermalLimit...SafetyController.maximumThermalLimit,
                    step: 1) { editing in
                 if !editing, let draft {
-                    model.setThermalLimit(draft)
+                    let change = LimitChange.temperature(draft)
+                    if change.wouldEnd(model.snapshot) { confirm = change } else { change.apply(to: model) }
                     if !model.commandPending { self.draft = nil }
                 }
             }
@@ -339,6 +403,7 @@ private struct ThermalSlider: View {
             .accessibilityValue("\(Int(value)) 摄氏度")
             Text("\(Int(value))°C").monospacedDigit()
         }
+        .modifier(ConfirmLimitChange(model: model, change: $confirm))
         .onChange(of: model.commandPending) { _, pending in
             if !pending { draft = nil }
         }
@@ -362,7 +427,11 @@ private struct ProtectionCard: View {
             HStack {
                 Text("电量低于").foregroundStyle(.secondary)
                 Spacer()
-                Text("\(Int(SafetyController.batteryLimit))%").monospacedDigit()
+                if model.snapshot.batteryReserve != nil {
+                    BatteryReservePicker(model: model)
+                } else {
+                    Text("\(model.snapshot.batteryLimit)%").monospacedDigit()
+                }
             }
             .frame(height: 24)
             HStack {

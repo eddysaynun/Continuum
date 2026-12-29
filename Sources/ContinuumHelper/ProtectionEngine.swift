@@ -10,6 +10,7 @@ struct PersistedState: Codable {
     var latchedReason: SafetyReason?
     // Optional so previously installed helpers' JSON still decodes.
     var sleepRecoveryPending: Bool?
+    var batteryReserve: Int?
     var pendingEnd: SessionEndReason?
     var sessionPolicy: SessionPolicy?
     var timer: SessionTimer?
@@ -72,8 +73,10 @@ final class ProtectionEngine {
             state.endSession()
             state.latchedReason = state.latchedReason ?? .stateVerificationFailed
         }
-        safety = SafetyController(thermalLimit: state.thermalLimit, latchedReason: state.latchedReason)
+        safety = SafetyController(thermalLimit: state.thermalLimit, batteryReserve: state.batteryReserve,
+                                  latchedReason: state.latchedReason)
         state.thermalLimit = safety.thermalLimit
+        state.batteryReserve = safety.batteryReserve
         state.events = Array((state.events ?? []).prefix(ProtectionEvent.limit))
         reading = io.sample()
         sampledAt = io.wallTime
@@ -94,6 +97,7 @@ final class ProtectionEngine {
             restoreAfterReboot: state.restoreAfterReboot
         )
         result.sampledAt = sampledAt
+        result.batteryReserve = safety.batteryReserve
         result.sleepRecoveryPending = state.sleepRecoveryPending == true
         result.sleepObservation = sleepObservation
         result.stateSaveFailed = saveFailed
@@ -165,6 +169,13 @@ final class ProtectionEngine {
             }
             try saveChange { $0.latchedReason = nil }
             safety.acknowledgeSafety()
+        case .setBatteryReserve(let percent):
+            guard SafetyController.batteryReserves.contains(percent) else {
+                throw RuntimeError("电量阈值应为 20% 至 80% 之间的 5% 倍数。")
+            }
+            try saveChange { $0.batteryReserve = percent }
+            safety.setBatteryReserve(percent)
+            tick()
         case .setThermalLimit(let value):
             guard (SafetyController.minimumThermalLimit...SafetyController.maximumThermalLimit).contains(value) else {
                 throw RuntimeError("温度阈值必须在 75–90°C 之间。")
@@ -316,12 +327,14 @@ final class ProtectionEngine {
 
     private func record(_ kind: ProtectionEvent.Kind) {
         let event = ProtectionEvent(date: io.wallTime, kind: kind,
-                                    sample: reading.sensors, thermalLimit: state.thermalLimit)
+                                    sample: reading.sensors, thermalLimit: state.thermalLimit,
+                                    batteryReserve: state.batteryReserve)
         state.events = [event] + (state.events ?? []).prefix(ProtectionEvent.limit - 1)
     }
 
     private func forceRecovery(_ reason: SafetyReason) {
-        safety = SafetyController(thermalLimit: state.thermalLimit, latchedReason: reason)
+        safety = SafetyController(thermalLimit: state.thermalLimit, batteryReserve: state.batteryReserve,
+                                  latchedReason: reason)
         state.endSession()
         state.latchedReason = reason
         state.sleepRecoveryPending = true

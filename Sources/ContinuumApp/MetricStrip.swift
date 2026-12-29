@@ -24,8 +24,8 @@ extension HardwareMetric {
 
     func warns(_ snapshot: RuntimeSnapshot) -> Bool {
         switch self {
-        case .temperature: return (snapshot.hottestTemperature ?? 0) >= snapshot.thermalLimit
-        case .battery: return (snapshot.batteryPercent ?? 100) < SafetyController.batteryLimit
+        case .temperature: return snapshot.tooHot
+        case .battery: return snapshot.batteryTooLow
         case .fan: return false
         }
     }

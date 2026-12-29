@@ -42,7 +42,7 @@ struct HardwareTrends: View {
     private var threshold: Double? {
         switch metric {
         case .temperature: return model.snapshot.thermalLimit
-        case .battery: return SafetyController.batteryLimit
+        case .battery: return Double(model.snapshot.batteryLimit)
         case .fan: return nil
         }
     }

@@ -30,8 +30,8 @@ extension RuntimeSnapshot {
         if sleepBlockedExternally { return "系统仍禁止休眠" }
         if safetyReason != nil { return "保护事件待确认" }
         if stateSaveFailed == true { return "设置保存失败" }
-        if let batteryPercent, batteryPercent < SafetyController.batteryLimit { return "电量过低" }
-        if let hottestTemperature, hottestTemperature >= thermalLimit { return "温度达到保护阈值" }
+        if batteryTooLow { return SafetyReason.lowBattery.title(reserve: batteryReserve) }
+        if tooHot { return "温度达到保护阈值" }
         if batteryPercent == nil || hottestTemperature == nil { return "等待读取传感器" }
         if keepAwakeEnabled { return "合盖运行中" }
         if let end = lastSessionEnd, end != .manual {
@@ -43,8 +43,7 @@ extension RuntimeSnapshot {
     var needsAttention: Bool {
         if sleepRecoveryPending == true || safetyReason != nil || stateSaveFailed == true || sleepBlockedExternally { return true }
         guard helperConnected else { return false }
-        guard let batteryPercent, let hottestTemperature else { return true }
-        return batteryPercent < SafetyController.batteryLimit || hottestTemperature >= thermalLimit
+        return batteryPercent == nil || hottestTemperature == nil || batteryTooLow || tooHot
     }
 }
 
