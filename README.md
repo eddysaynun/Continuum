@@ -34,13 +34,14 @@ These changes are in the source tree and are absent from the 0.3.4 installer. Us
 
 - Set the duration before starting Keep Awake in the overview or menu bar. The default is unlimited. Pick a preset or enter 1–480 minutes. Extend a running timer by 30 minutes at a time, up to 8 hours total. Extensions apply to that session only.
 - For a one-off timer, right-click the menu bar icon or use **临时运行** in the popover. Choose 15 or 30 minutes, or 1 or 2 hours. This keeps the saved duration and uses the same AC and safety rules.
+- When a session is active, choose **Stop and Quit** or **Quit App Only** from the quit dialog (also available with `⌘Q`). The first waits for sleep verification. The second leaves the session and protection running without notifications.
 - **AC only** is off by default. When enabled, the helper requires external power to start. It ends the session on the next check if power is disconnected or cannot be verified. Reconnecting power leaves Keep Awake off.
 - Adjust the battery reserve from 20% to 80% in 5% increments in the overview or Settings. If a new battery or thermal threshold would immediately stop an active session, the app asks for confirmation first.
 - Select a temperature, fan speed, or battery reading to inspect the last 15 minutes or hour. Hover to see individual readings. Gaps indicate missing data. The app discards the trend when it quits.
 - **History** shows the last 20 starts, stops and protection events on this Mac, including battery and temperature at the time. This history is shared across local users. Acknowledge any pending safety event before clearing it.
 - Open Settings with `⌘,` to show an icon, temperature or remaining time in the menu bar. Optional alerts for automatic stops and safety events request permission only when enabled. Alerts require the app to be running. The helper continues recording events after the app quits.
 
-The helper checks active sessions roughly every three seconds. When the app quits with no running session or pending recovery, the helper stops periodic sampling. Timers survive quitting the UI and restarting the helper, and end when the Mac reboots. Stopping manually preserves an existing sleep prohibition unless another tool has already removed it. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
+The helper checks active sessions roughly every three seconds. When the app quits with no running session or pending recovery, the helper stops periodic sampling. Timers survive closing just the UI and restarting the helper. They end when the Mac reboots. Stopping manually preserves an existing sleep prohibition unless another tool has already removed it. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
 
 Choose **打开详情 → … → 运行诊断** to recheck the helper, system sleep setting and sensor availability. If sleep remains blocked after you stop Keep Awake, check other power utilities and select **复查**. **复制诊断信息** copies only versions and status to the clipboard. It does not upload the report.
 
@@ -64,7 +65,7 @@ Continuum is designed to remain available from the macOS menu bar:
 
 - Opening Continuum shows the main window. Closing it leaves the menu bar item running. Open the app again to bring the window back.
 - **Launch at login** starts Continuum in the menu bar without opening the main window.
-- **Quit** removes the menu bar item, but the privileged helper continues enforcing an already-active safety policy.
+- Quitting only the app removes the menu bar item. The helper continues protecting active sessions.
 - Restoring unlimited sessions after reboot is independent of launch at login and disabled by default.
 
 ## Install

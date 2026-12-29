@@ -21,7 +21,7 @@ final class AppModel: ObservableObject {
     var connectionFailed: Bool { connectionIssue != nil }
 
     lazy var updates = UpdateController(canConfirmSleep: { [weak self] in
-        self?.readyToInstall == true
+        self?.hasConfirmedSleep == true
     }) { [weak self] in
         self?.snapshot.mayPreventSleep ?? true
     }
@@ -34,6 +34,8 @@ final class AppModel: ObservableObject {
     private var connection: HelperChannel?
     private var sequence: UInt64 = 0
     private var requestedAt: ContinuousClock.Instant?
+    private var quitCompletion: ((Bool) -> Void)?
+    var stoppingToQuit: Bool { quitCompletion != nil }
 
     init(monitor: Bool = true, defaults: UserDefaults = .standard, loginItems: LoginItemManager = .current,
          makeChannel: @escaping () -> HelperChannel) {
@@ -59,7 +61,7 @@ final class AppModel: ObservableObject {
 
     // The installer always restores system sleep. Do not authorize it based on a
     // stale observation, an unverified command, or a failed critical state write.
-    var readyToInstall: Bool {
+    var hasConfirmedSleep: Bool {
         guard canConfigure, !snapshot.mayPreventSleep, snapshot.stateSaveFailed != true else { return false }
         guard snapshot.sleepCheckFailed != nil else { return true } // Legacy helper.
         guard let observation = snapshot.sleepObservation, !observation.disabled else { return false }
@@ -90,7 +92,7 @@ final class AppModel: ObservableObject {
             disconnect(.timeout)
         }
         if canConfigure, updates.waitingForSleep, !snapshot.mayPreventSleep,
-           snapshot.stateSaveFailed != true, !readyToInstall {
+           snapshot.stateSaveFailed != true, !hasConfirmedSleep {
             send(.inspectStatus, at: now)
         } else {
             send(.snapshot, at: now)
@@ -109,6 +111,12 @@ final class AppModel: ObservableObject {
     }
 
     func setKeepAwake(_ enabled: Bool) { send(.setKeepAwake(enabled)) }
+
+    func stopForQuit(_ completion: @escaping (Bool) -> Void) {
+        guard canConfigure, snapshot.keepAwakeEnabled, !stoppingToQuit else { completion(false); return }
+        quitCompletion = completion
+        send(.setKeepAwake(false))
+    }
 
     var canStartTimed: Bool {
         canToggleSession && !snapshot.keepAwakeEnabled && snapshot.temporarySession != nil
@@ -199,11 +207,21 @@ final class AppModel: ObservableObject {
             } else if request != .snapshot || response.error != nil {
                 self.errorMessage = response.error
             }
+            let finishQuit = self.quitCompletion
+            self.quitCompletion = nil
+            let updating = self.updates.waitingForSleep
             self.updates.resumeIfSafe()
+            // Once handed to Sparkle, it owns app termination and relaunch.
+            if let finishQuit, !updating || self.updates.waitingForSleep {
+                finishQuit(response.error == nil && self.hasConfirmedSleep && self.snapshot.safetyReason == nil)
+            }
         }
     }
 
     private func disconnect(_ issue: ConnectionIssue) {
+        let finishQuit = quitCompletion
+        quitCompletion = nil
+        defer { finishQuit?(false) }
         sequence &+= 1
         requestedAt = nil
         connection?.invalidate()

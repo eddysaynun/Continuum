@@ -86,7 +86,7 @@ private struct StartupMenu: View {
             Divider()
             UpdateOptions(updates: model.updates)
             Divider()
-            Button("退出 Continuum") { NSApplication.shared.terminate(nil) }
+            Button("退出 Continuum", action: model.requestUserQuit)
         } label: {
             Image(systemName: "ellipsis")
         }
@@ -192,12 +192,9 @@ struct MenuPopover: View {
                 }
             }
             HStack {
-                Button("退出 Continuum", systemImage: "power") {
-                    NSApplication.shared.terminate(nil)
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .accessibilityHint("退出后，后台保护服务仍会继续运行")
+                Button("退出 Continuum", systemImage: "power", action: model.requestUserQuit)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button("打开详情", action: showDetails)
                     .buttonStyle(.borderedProminent)

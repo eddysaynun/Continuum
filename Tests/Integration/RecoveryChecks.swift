@@ -68,7 +68,7 @@ extension IntegrationChecks {
         let model = AppModel(monitor: false) { channel }
         model.refresh()
         channel.reply(service.snapshot)
-        precondition(!model.readyToInstall)
+        precondition(!model.hasConfirmedSleep)
         var installs = 0
         precondition(model.updates.postponeIfNeeded { installs += 1 })
         model.refresh()
@@ -95,7 +95,7 @@ extension IntegrationChecks {
         hardware.elapsed += 15
         model.refresh()
         channel.reply(service.perform(.snapshot).snapshot)
-        precondition(!model.readyToInstall && installs == 0, "stale observation allowed install")
+        precondition(!model.hasConfirmedSleep && installs == 0, "stale observation allowed install")
         var ready = service.snapshot
         for age in [10.0, -10.0, 0.0] {
             model.refresh()
@@ -110,7 +110,7 @@ extension IntegrationChecks {
         ready.stateSaveFailed = false
         channel.reply(ready)
         model.updates.resumeIfSafe()
-        precondition(model.readyToInstall && !model.updates.waitingForSleep && installs == 1)
+        precondition(model.hasConfirmedSleep && !model.updates.waitingForSleep && installs == 1)
         precondition(hardware.writes.isEmpty)
         print("Update sleep verification, backoff and single-resume checks passed")
     }

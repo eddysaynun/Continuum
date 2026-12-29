@@ -15,6 +15,7 @@ struct IntegrationChecks {
         checkInterruptedStarts()
         checkInterruptedStops()
         checkUpdateReadiness()
+        checkQuit()
         try checkReserve()
         try checkSessions()
         try checkQuickSessions()

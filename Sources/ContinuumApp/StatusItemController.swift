@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusUpdates: AnyCancellable?
     private var detailsWindow: NSWindow?
     private var isOpeningPopover = false
+    private var settingsVisible = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if LoginItemManager.isLoginLaunch,
@@ -45,8 +46,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard notification.object as? NSWindow === detailsWindow else { return }
+        guard notification.object as? NSWindow === detailsWindow, !settingsVisible else { return }
         NSApplication.shared.setActivationPolicy(.accessory)
+    }
+
+    func setSettingsVisible(_ visible: Bool) {
+        settingsVisible = visible
+        if visible {
+            NSApp.setActivationPolicy(.regular)
+        } else if detailsWindow?.isVisible != true && detailsWindow?.isMiniaturized != true {
+            NSApp.setActivationPolicy(.accessory)
+        }
     }
 
     private func configureStatusItem() {
