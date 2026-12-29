@@ -41,6 +41,7 @@ extension IntegrationChecks {
 
     @MainActor static func checkLocalizedUI(english: Bool) {
         precondition(Bundle.main.preferredLocalizations.first == (english ? "en" : "zh-Hans"))
+        precondition(localized("版本记录（%@）", "0.3.4") == (english ? "Release notes (0.3.4)" : "版本记录（0.3.4）"))
         let issue = SafetyReason.lowBattery.title(reserve: 35)
         precondition(issue == (english ? "Battery below 35%" : "电量低于 35%"))
         var sample = RuntimeSnapshot(keepAwakeEnabled: true, batteryPercent: 60, hottestTemperature: 35,

@@ -36,7 +36,7 @@ struct HardwareTrends: View {
                     .id(metric.rawValue + String(range.rawValue))
             } else {
                 ContentUnavailableView(localized("暂无%@数据", metric.title), systemImage: "chart.xyaxis.line")
-                    .frame(height: 210)
+                    .frame(maxWidth: .infinity, minHeight: height + 52)
             }
         }
     }

@@ -73,9 +73,8 @@ private struct UpdateOptions: View {
             set: { updates.setAutomaticUpdates($0) }
         ))
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-           let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
-            Link(localized("版本记录（%@ · %@）", version, build), destination: releases)
+            Link(localized("版本记录（%@）", version), destination: releases)
         }
     }
 }
@@ -252,6 +251,7 @@ struct DetailWindow: View {
             .padding(.horizontal, 18)
             .padding(.top, 12)
             GeometryReader { geometry in
+                let emptyHistory = selection.page == .events && model.snapshot.events?.isEmpty == true
                 ScrollView {
                     VStack(spacing: 12) {
                         StatusBanners(model: model)
@@ -266,11 +266,15 @@ struct DetailWindow: View {
                         }
                     }
                     .padding(18)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height,
+                           alignment: emptyHistory ? .center : .top)
                 }
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .sheet(isPresented: $showDiagnostics) { DiagnosticsView(model: model) }
+        .sheet(isPresented: $showDiagnostics) {
+            DiagnosticsView(model: model).presentationSizing(.fitted)
+        }
     }
 
     @ViewBuilder private var overview: some View {

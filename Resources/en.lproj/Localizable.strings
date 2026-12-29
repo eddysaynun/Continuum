@@ -22,7 +22,7 @@
 "确认系统允许休眠后继续更新" = "Waiting for sleep to be allowed before updating";
 "检查更新…" = "Check for Updates…";
 "自动更新" = "Automatic updates";
-"版本记录（%@ · %@）" = "Release notes (%@ · %@)";
+"版本记录（%@）" = "Release notes (%@)";
 "设置…" = "Settings…";
 "运行诊断…" = "Diagnostics…";
 "更多设置" = "More settings";

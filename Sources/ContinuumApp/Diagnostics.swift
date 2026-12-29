@@ -61,7 +61,7 @@ struct DiagnosticsView: View {
 
     var body: some View {
         let report = DiagnosticReport(snapshot: model.snapshot, issue: model.connectionIssue)
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("运行诊断").font(.headline)
                 Spacer()
@@ -71,19 +71,22 @@ struct DiagnosticsView: View {
                 }
                 .disabled(model.commandPending)
             }
-            Panel {
-                ForEach(report.rows) { row in
-                    HStack {
-                        Text(row.title).foregroundStyle(.secondary)
-                        Spacer()
-                        Text(row.value).monospacedDigit()
+            // A sheet can stay at its original height when a reconnect adds rows.
+            // Keep the actions outside the scrollable area at every window size.
+            Panel(inset: 10) {
+                ViewThatFits(in: .vertical) {
+                    readings(report)
+                    readings(report, spacing: 2).font(.callout)
+                    ScrollView {
+                        readings(report)
                     }
-                    .accessibilityElement(children: .combine)
+                    .scrollBounceBehavior(.basedOnSize)
                 }
             }
             if !model.snapshot.helperConnected {
                 Text("请保持屏幕打开。若重连失败，请使用完整安装包重新安装应用和保护服务。")
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if let observation = model.snapshot.sleepObservation {
                 HStack {
                     Text("上次检查系统休眠")
@@ -103,7 +106,8 @@ struct DiagnosticsView: View {
             }
         }
         .frame(width: 392)
-        .padding(20)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             if model.canConfigure { model.inspectStatus() }
@@ -112,5 +116,19 @@ struct DiagnosticsView: View {
             if connected { model.inspectStatus() }
         }
         .onChange(of: report.text) { _, _ in copied = false }
+    }
+
+    private func readings(_ report: DiagnosticReport, spacing: CGFloat = 6) -> some View {
+        VStack(spacing: spacing) {
+            ForEach(report.rows) { row in
+                HStack {
+                    Text(row.title).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(row.value).monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

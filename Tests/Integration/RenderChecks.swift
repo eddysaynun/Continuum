@@ -21,6 +21,35 @@ extension IntegrationChecks {
         return false
     }
 
+    // Sample in points so the same checks work on Retina and non-Retina runners.
+    @MainActor static func checkPlacement(_ name: String, bitmap: NSBitmapImageRep, size: NSSize) {
+        let width = Int(size.width)
+        let height = Int(size.height)
+        func brightness(_ x: Int, _ y: Int) -> CGFloat {
+            bitmap.colorAt(x: x * bitmap.pixelsWide / width, y: y * bitmap.pixelsHigh / height)!
+                .usingColorSpace(.sRGB)!.brightnessComponent
+        }
+        let background = brightness(8, height / 2)
+        func ink(_ x: Int, _ y: Int) -> Bool { abs(brightness(x, y) - background) > 0.15 }
+        if name == "empty" || name == "empty-dark" {
+            var bounds = CGRect.null
+            for y in stride(from: 64, to: height - 12, by: 2) {
+                for x in stride(from: 16, to: width - 16, by: 2) where ink(x, y) {
+                    bounds = bounds.union(CGRect(x: x, y: y, width: 1, height: 1))
+                }
+            }
+            precondition(!bounds.isNull && abs(bounds.midX - size.width / 2) < 10 &&
+                         abs(bounds.midY - (size.height + 42) / 2) < 16, "Off-center history: \(bounds)")
+        } else if name.hasPrefix("diagnostics-") && name != "diagnostics-offline" {
+            // The area to the right of the timestamp and above Done must be clear.
+            for y in (height - 72)..<(height - 48) {
+                for x in (width - 112)..<(width - 24) {
+                    precondition(!ink(x, y), "A diagnostic value overlaps the footer at \(x), \(y)")
+                }
+            }
+        }
+    }
+
     /// Host the real views off screen with an in-memory channel. Never open or install the app.
     @MainActor static func render(to directory: URL) throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -55,6 +84,7 @@ extension IntegrationChecks {
                 throw CocoaError(.fileWriteUnknown)
             }
             hosting.cacheDisplay(in: rect, to: bitmap)
+            checkPlacement(name, bitmap: bitmap, size: target)
             let height = bitmap.pixelsHigh
             let zones = name.hasPrefix("settings") ? [0..<(height / 2), (height / 2)..<height] : [0..<height]
             for zone in zones {
@@ -108,7 +138,10 @@ extension IntegrationChecks {
         sample.sessionPolicy?.duration = .hour
         sample.elapsedSeconds = nil
         emit()
-        try capture("empty", DetailWindow(model: model, selection: DetailSelection(page: .events)), size: minimum)
+        let emptyHistory = DetailWindow(model: model, selection: DetailSelection(page: .events))
+        try capture("empty", emptyHistory, size: minimum)
+        try capture("empty-dark", emptyHistory, size: NSSize(width: 1000, height: 560), dark: true)
+        try capture("trends-empty", DetailWindow(model: model, selection: DetailSelection(page: .trends)), size: minimum)
         let base = Date(timeIntervalSince1970: 1_800_000_000)
         sample.keepAwakeEnabled = true
         sample.batteryReserve = 35
@@ -186,6 +219,21 @@ extension IntegrationChecks {
         emit()
         try capture("external", MenuPopover(model: model, showDetails: {}))
         try capture("diagnostics", DiagnosticsView(model: model))
+        if model.commandPending { channel.reply(sample) }
+        let sheetSize = NSSize(width: 432, height: 320)
+        sample.sleepObservation = SleepObservation(disabled: false, checkedAt: base)
+        sample.fanRPM = 1240
+        emit()
+        try capture("diagnostics-compact", DiagnosticsView(model: model), size: sheetSize, dark: true)
+        if model.commandPending { channel.reply(sample) }
+        sample.stateSaveFailed = true
+        sample.safetyReason = SafetyReason.stateVerificationFailed.rawValue
+        emit()
+        try capture("diagnostics-expanded", DiagnosticsView(model: model), size: sheetSize)
+        if model.commandPending { channel.reply(sample) }
+        // Reconnection can add six rows to a sheet still sized for the offline report.
+        try capture("diagnostics-reconnected", DiagnosticsView(model: model),
+                    size: NSSize(width: 432, height: 250), dark: true)
         if model.commandPending { channel.reply(sample) }
         channel.disconnected?()
         precondition(!model.snapshot.helperConnected && model.connectionFailed)
