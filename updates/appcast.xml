@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
---><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Continuum</title><sparkle:bundleIdentifier>com.edward.continuum</sparkle:bundleIdentifier><item><title>Continuum 0.3.4</title><sparkle:version>14</sparkle:version><sparkle:shortVersionString>0.3.4</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><description sparkle:format="plain-text">本次更新
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Continuum</title><sparkle:bundleIdentifier>com.edward.continuum</sparkle:bundleIdentifier><item><title>Continuum 0.3.5</title><sparkle:version>15</sparkle:version><sparkle:shortVersionString>0.3.5</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><description sparkle:format="plain-text">本次更新
 
-- 合盖运行可自定 1–480 分钟，支持临时任务、延长 30 分钟、仅接电运行和到期前 5 分钟提醒。
-- 可设置 20%–80% 的预留电量。退出时可选择停止任务或保留后台运行，休眠恢复失败时服务会自动重试。
-- 查看温度、风扇和电量趋势，导出 CSV，或查阅最近 20 条本机运行记录。通知默认关闭。
-- 菜单栏可显示温度或剩余时间。新增运行诊断，优化空闲刷新，并支持简体中文和英文。
+- 修复保护服务暂时无法连接时应用可能意外退出的问题。
+- 点击菜单栏弹窗外部或切换到其他应用时，弹窗会自动收起。
+- 修复概览页设置项超出边框、运行诊断读数与底部按钮重叠的问题。
+- “记录”和“趋势”页面没有数据时，提示会居中显示。
+- “版本记录”只显示版本号，构建号仍可在“运行诊断”中查看。
 
 What changed
 
-- Set a 1–480 minute timer, start a quick session, add 30 minutes, require external power or opt in to a five-minute reminder.
-- Set a 20%–80% battery reserve. When quitting, stop the session or leave it running. The helper retries failed sleep recovery.
-- Explore temperature, fan speed and battery trends, export CSV files and review the last 20 events on this Mac. Notifications are off by default.
-- Show temperature or time remaining in the menu bar. This version adds diagnostics, reduces idle polling and supports English and Simplified Chinese.</description><enclosure url="https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.pkg" length="1857559" type="application/octet-stream" sparkle:installationType="package" sparkle:edSignature="XymNA+N5VgBAMM9jam7DVxmWZYgSgWwy/pRJ6ISyMexDiNAxGoyyopBNFnEeFL7hxJen+aSaiMpHXob9oo33Aw=="></enclosure></item></channel></rss><!-- sparkle-signatures:
-edSignature: gIfFoC4ynoo8ef3I7xWqBSGOmljGHYl66IYQqmPMfd7TkLYh2+vrPxRdXAdGocV1rlzlTgpiOI3JeP54A6KtAg==
-length: 2168
+- Fixed a crash when the app could not connect to the helper.
+- The menu bar popover now closes when you click outside it or switch apps.
+- Fixed settings overflowing their panels in Overview and sensor readings overlapping the footer in Diagnostics.
+- Centered the empty states in History and Trends.
+- The release notes link now shows just the version number. The build number is still available in Diagnostics.</description><enclosure url="https://github.com/eddysaynun/Continuum/releases/download/v0.3.5/Continuum-0.3.5-arm64.pkg" length="1867880" type="application/octet-stream" sparkle:installationType="package" sparkle:edSignature="g4MbQv13CQXCoDLdpKMSSMCsoaIz+8ak30YVaZIn2kR6ql3NO7ehzaTxbJ6FvI/d69xgcg8AbhfGW0sShqzGCg=="></enclosure></item></channel></rss><!-- sparkle-signatures:
+edSignature: 2P1lJ1dQnjd0/qH7oiU3Rbwnp0/SxE++NCNh8JfFTWgDl45mrZgp8jYPopiKElPNYBFGWFeBXQAH2oKN2KU6Cw==
+length: 1942
 -->
