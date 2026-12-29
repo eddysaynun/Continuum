@@ -1,4 +1,4 @@
-.PHONY: build test probe install update uninstall clean dmg github-dmg publish-sparkle release-dmg test-updates
+.PHONY: build test probe install update uninstall clean dmg github-dmg release-dmg test-updates
 
 build:
 	./scripts/build-app.sh
@@ -9,14 +9,9 @@ dmg: test
 test-updates: dmg
 	python3 -B scripts/test-updates.py
 
-github-dmg: test
-	python3 -B scripts/test_release.py
+github-dmg:
 	./scripts/build-dmg.sh --github
 	python3 -B scripts/test-updates.py --github
-	python3 -B scripts/github_release.py
-
-publish-sparkle: github-dmg
-	python3 -B scripts/github_release.py --publish --sparkle
 
 release-dmg: test
 	./scripts/build-dmg.sh --notarize

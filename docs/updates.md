@@ -32,7 +32,7 @@
 
 云端签名使用仓库的 Actions Secret `SPARKLE_PRIVATE_KEY`，内容为 Sparkle 导出格式的单行 Base64 私钥。仅选中 Sparkle 的签名步骤读取它，由标准输入传给签名工具。维护者应限制工作流和主分支的写权限。保留本机钥匙串和独立的加密备份。
 
-本机运行 `make github-dmg` 可预演构建、安装包比对、自动下载及发布顺序测试。执行 `python3 -B scripts/github_release.py --sparkle` 可额外验证钥匙串签名。需要从本机**真正发布**时，在与远端同步的干净工作区执行 `make publish-sparkle`，需要有写权限的 GitHub CLI 登录。
+Release 先等待同一提交在 `main` 上的 push CI 通过。检查失败、取消、超时或找不到对应运行时，发布停止。确认主分支仍指向该提交后，GitHub 托管的 Mac 才开始打包和签名。若运行器不足，等资源恢复后重试失败的 CI，再重跑 Release。只有 GitHub Actions 负责生成公开发布包，本机可用 `make test-updates` 验证隔离测试包。
 
 发布前检查现有清单签名、应用标识、公钥、构建号和包内版本。先签名，再上传草稿并核对摘要。公开后回下载全部附件，逐字节验证成功才提交 `updates/appcast.xml`，并核对远端提交中的原始字节。若 Release 已发布但推送清单失败，先核对远端标签、附件和清单状态，避免覆盖或重建同名包。清单缓存可能延迟刷新。
 

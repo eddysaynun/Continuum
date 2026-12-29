@@ -12,7 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from sign_update import ACCOUNT, NAMESPACE, check_package, run_signer, sign_feed
+from sign_update import NAMESPACE, check_package, run_signer, sign_feed
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/github"
@@ -54,9 +54,9 @@ def check_upgrade(info, previous, feed):
 
 
 def verify_signer(secret):
-    if os.environ.get("GITHUB_ACTIONS") and not secret:
+    if not secret:
         raise SystemExit("Missing SPARKLE_PRIVATE_KEY. No release created.")
-    key_args = ["-f", "-"] if secret else ["--account", ACCOUNT]
+    key_args = ["-f", "-"]
     # The same key must validate the signed feed already trusted by installed clients.
     run_signer(key_args, "--verify", ROOT / FEED, secret=secret)
     return key_args
@@ -204,6 +204,17 @@ def publish(tag, version, notes, files, *, sparkle=None):
         promote_feed(sha, tag, feed)
 
 
+def require_release_runner():
+    if (
+        os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+        or os.environ.get("GITHUB_REPOSITORY") != REPO
+        or os.environ.get("GITHUB_REF") != "refs/heads/main"
+        or os.environ.get("GITHUB_WORKFLOW") != "Release"
+        or not os.environ.get("CONTINUUM_CI_RUN_ID", "").isdecimal()
+    ):
+        raise SystemExit("Use the GitHub Release workflow after CI passes.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--publish", action="store_true")
@@ -213,6 +224,7 @@ def main():
         help="Include the PKG and update the signed feed after verification",
     )
     args = parser.parse_args()
+    require_release_runner()
     secret = os.environ.pop("SPARKLE_PRIVATE_KEY", "").strip() or None
     info = plistlib.loads((ROOT / "packaging/Info.plist").read_bytes())
     version = info["CFBundleShortVersionString"]

@@ -17,6 +17,9 @@ case "${1:-}" in
     suffix=""
     ;;
   --github)
+    [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${GITHUB_WORKFLOW:-} == Release &&
+       ${GITHUB_REF:-} == refs/heads/main && ${CONTINUUM_CI_RUN_ID:-} == <-> ]] ||
+      { echo "Use the GitHub Release workflow after CI passes." >&2; exit 1; }
     unset APP_SIGN_IDENTITY
     output="$PWD/build/github"
     suffix=""

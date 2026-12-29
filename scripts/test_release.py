@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import os
 import plistlib
 import tempfile
 import unittest
@@ -21,6 +22,21 @@ class ReleaseTests(unittest.TestCase):
             release.check_upgrade(info, info, feed)
         with self.assertRaisesRegex(SystemExit, "SUPublicEDKey"):
             release.check_upgrade(dict(newer, SUPublicEDKey="wrong"), info, feed)
+
+    def test_release_runner_requires_hosted_ci(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(SystemExit):
+                release.require_release_runner()
+            os.environ.update(
+                RUNNER_ENVIRONMENT="github-hosted",
+                GITHUB_REPOSITORY=release.REPO,
+                GITHUB_REF="refs/heads/main",
+                GITHUB_WORKFLOW="Release",
+            )
+            with self.assertRaises(SystemExit):
+                release.require_release_runner()
+            os.environ["CONTINUUM_CI_RUN_ID"] = "123"
+            release.require_release_runner()
 
     def test_missing_secret(self):
         with (

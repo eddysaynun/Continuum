@@ -17,20 +17,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: Verify CI for this commit
+    if: github.ref == 'refs/heads/main' && github.repository == 'eddysaynun/Continuum'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run_id: ${{ steps.check.outputs.run_id }}
+    steps:
+      - name: Wait for the main push CI and require success
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          runs="$repo/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1"
+          while true; do
+            run=$(gh api "$runs" --jq '.workflow_runs[0]')
+            if [[ -z "$run" || "$run" == null ]]; then
+              echo "::error::No main push CI found for $GITHUB_SHA"
+              exit 1
+            fi
+            jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .head_branch == "main" and .event == "push"' <<<"$run" >/dev/null
+            jq -r '"\(.html_url) \(.status) \(.conclusion // "")"' <<<"$run"
+            if [[ $(jq -r .status <<<"$run") == completed ]]; then
+              [[ $(jq -r .conclusion <<<"$run") == success ]] || exit 1
+              [[ $(gh api "$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]] || exit 1
+              echo "run_id=$(jq -r .id <<<"$run")" >> "$GITHUB_OUTPUT"
+              break
+            fi
+            sleep 20
+          done
+
   release:
-    if: github.ref == 'refs/heads/main'
+    needs: ci
+    if: needs.ci.result == 'success' && needs.ci.outputs.run_id != ''
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
       contents: write
+    env:
+      CONTINUUM_CI_RUN_ID: ${{ needs.ci.outputs.run_id }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Build, verify the DMG and test Sparkle
+      - name: Build and verify the app, helper, PKG and DMG
         run: make github-dmg
-      - name: Verify signing or publish and verify downloads
+      - name: Sign, publish and verify the Release, then update Sparkle
         env:
           GH_TOKEN: ${{ !inputs.dry_run && github.token || '' }}
           SPARKLE_PRIVATE_KEY: ${{ inputs.sparkle && secrets.SPARKLE_PRIVATE_KEY || '' }}
