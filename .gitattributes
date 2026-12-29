@@ -1,0 +1,2 @@
+# Preserve exact signed feed bytes across platforms.
+updates/appcast.xml -text

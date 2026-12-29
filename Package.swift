@@ -8,6 +8,9 @@ let package = Package(
         .executable(name: "Continuum", targets: ["ContinuumApp"]),
         .executable(name: "ContinuumHelper", targets: ["ContinuumHelper"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.11.1")
+    ],
     targets: [
         .target(
             name: "CHIDSensors",
@@ -20,7 +23,11 @@ let package = Package(
             dependencies: ["ContinuumCore"],
             linkerSettings: [.linkedFramework("IOKit")]
         ),
-        .executableTarget(name: "ContinuumApp", dependencies: ["ContinuumCore"]),
+        .executableTarget(
+            name: "ContinuumApp",
+            dependencies: ["ContinuumCore", .product(name: "Sparkle", package: "Sparkle")],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
         .executableTarget(name: "ContinuumSelfTest", dependencies: ["ContinuumCore"])
     ],
     swiftLanguageModes: [.v5]

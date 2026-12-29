@@ -25,7 +25,7 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 - Fails closed when critical sensors remain unavailable for 15 seconds.
 - Optional launch at login and a separate, off-by-default restore-after-reboot policy.
 - Narrow, authenticated XPC boundary with no generic shell or command execution.
-- Local-only operation with no telemetry, accounts, cloud service, or network access.
+- Monitoring and sleep protection run locally. Sparkle contacts GitHub on request or when you opt into daily checks. Sensor readings stay on your Mac.
 - Builds with Apple Command Line Tools; the full Xcode application is not required.
 
 ## Safety defaults
@@ -59,7 +59,7 @@ Continuum runs on Apple Silicon MacBooks with macOS 15 or later. Hardware testin
 
 ### Install from source
 
-Install Apple Command Line Tools if needed. Wait for installation to finish before continuing.
+The first build needs internet access to fetch the pinned Sparkle 2 dependency. Install Apple Command Line Tools if needed. Wait for installation to finish before continuing.
 
 ```sh
 xcode-select --install
@@ -86,7 +86,9 @@ Enter your administrator password when prompted. Continuum opens in the menu bar
 
 ## Update the app and helper
 
-Choose **打开详情 → … → 查看更新** in the menu bar. The menu shows the installed version and opens GitHub Releases in your browser. To receive notifications, select **Watch → Custom → Releases** on the [repository page](https://github.com/eddysaynun/Continuum). Neither the app nor the helper checks for or installs updates in the background.
+Choose **打开详情 → … → 检查更新** to check manually. Enable **每天自动检查更新** to let Sparkle check about every 24 hours while the app runs. This is off by default. **版本记录** shows the current version and opens GitHub Releases.
+
+After you confirm an update, Sparkle downloads the complete PKG. The feed and package require signatures. macOS still requires administrator authorization for installation. Keep Awake delays updates. The feed has no public installers yet. Earlier builds need one manual upgrade to a version with Sparkle.
 
 Keep the lid open, turn off Keep Awake, and finish tasks that require uninterrupted operation. Updating restores normal sleep. **Skip uninstallation** to preserve your settings.
 
@@ -122,7 +124,8 @@ Manual fan control is intentionally unavailable. Continuum reads the current fan
 make test    # run the zero-dependency safety state-machine self-check
 make probe   # read temperature, battery, sleep status, and current fan RPM
 make build   # create and verify the signed release app bundle
-make dmg     # create a local test DMG and SHA-256 checksum in build/
+make dmg           # build a local PKG, DMG, and disk image checksum
+make test-updates  # check and download in isolation without installing
 ```
 
 Automated build and test targets do not change the live sleep or fan state. Do not run the helper executable directly without a probe flag; launchd owns its installed lifecycle.
@@ -135,7 +138,7 @@ For a distribution build, configure the Developer ID Application and Developer I
 
 ## Project status
 
-Continuum is source-distributed software under active hardware validation. The current release does not include notarized downloads, automatic updates, sensor history, custom fan curves, Intel Mac validation, or App Store distribution.
+Continuum is source-distributed software under active hardware validation. See the [update test and release guide](docs/updates.md). The current release does not include notarized downloads, sensor history, custom fan curves, Intel Mac validation, or App Store distribution.
 
 Security issues should be reported according to [SECURITY.md](SECURITY.md). Contributions are described in [CONTRIBUTING.md](CONTRIBUTING.md).
 

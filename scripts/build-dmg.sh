@@ -89,7 +89,7 @@ if [[ -z $suffix ]]; then
   spctl --assess --type open --context context:primary-signature --verbose "$dmg"
 fi
 hdiutil verify -quiet "$dmg"
-mv "$dmg" build/
+mv "$pkg" "$dmg" build/
 cd build
 shasum -a 256 "$name.dmg" > "$name.dmg.sha256"
 echo "Built $PWD/$name.dmg"

@@ -421,6 +421,27 @@ private struct PolicyRow: View {
     }
 }
 
+private struct UpdateMenu: View {
+    @ObservedObject var updates: UpdateController
+
+    var body: some View {
+        if updates.waitingForSleep {
+            Text("关闭盒盖模式后将继续更新")
+        } else {
+            Button("检查更新…", action: updates.check)
+                .disabled(!updates.canCheck)
+        }
+        Toggle("每天自动检查更新", isOn: Binding(
+            get: { updates.automaticChecks },
+            set: updates.setAutomaticChecks
+        ))
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
+            Link("版本记录（当前 \(version)）", destination: releases)
+        }
+    }
+}
+
 private struct StartupMenu: View {
     @ObservedObject var model: AppModel
 
@@ -438,10 +459,8 @@ private struct StartupMenu: View {
                 )
             )
             Divider()
-            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-               let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
-                Link("查看更新（当前 \(version)）", destination: releases)
-            }
+            UpdateMenu(updates: model.updates)
+            Divider()
             Button("退出 Continuum") { NSApplication.shared.terminate(nil) }
         } label: {
             Image(systemName: "ellipsis")

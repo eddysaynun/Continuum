@@ -18,6 +18,10 @@ fi
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources" "$bundle/Contents/Library/PrivilegedHelperTools" "$iconset"
 cp packaging/Info.plist "$bundle/Contents/Info.plist"
 cp LICENSE THIRD_PARTY_NOTICES.md "$bundle/Contents/Resources/"
+cp .build/artifacts/sparkle/Sparkle/LICENSE "$bundle/Contents/Resources/Sparkle-LICENSE.txt"
+framework="$bundle/Contents/Frameworks/Sparkle.framework"
+mkdir -p "${framework:h}"
+ditto "$bin_dir/Sparkle.framework" "$framework"
 cp "$bin_dir/Continuum" "$bundle/Contents/MacOS/Continuum"
 cp "$bin_dir/ContinuumHelper" "$bundle/Contents/Library/PrivilegedHelperTools/com.edward.continuum.helper"
 for size in 16 32 128 256 512; do
@@ -32,6 +36,11 @@ sign_args=(--force --sign "${APP_SIGN_IDENTITY:--}")
 if [[ -n ${APP_SIGN_IDENTITY:-} ]]; then
   sign_args+=(--options runtime --timestamp)
 fi
+# Sign from the inside out, including Sparkle's installer and XPC services.
+for tool in "$framework"/Versions/B/{Autoupdate,Updater.app,XPCServices/*.xpc}; do
+  codesign "${sign_args[@]}" "$tool"
+done
+codesign "${sign_args[@]}" "$framework"
 codesign "${sign_args[@]}" "$bundle/Contents/Library/PrivilegedHelperTools/com.edward.continuum.helper"
 codesign "${sign_args[@]}" "$bundle"
 codesign --verify --deep --strict "$bundle"

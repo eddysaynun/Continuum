@@ -10,6 +10,10 @@ final class AppModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var launchAtLogin = LoginItemManager.isEnabled
 
+    lazy var updates = UpdateController { [weak self] in
+        self?.snapshot.keepAwakeEnabled ?? true
+    }
+
     private var connection: NSXPCConnection?
     private var timer: Timer?
 
@@ -71,6 +75,7 @@ final class AppModel: ObservableObject {
             }
             Task { @MainActor in
                 self?.snapshot = response.snapshot
+                self?.updates.resumeIfSafe()
                 self?.errorMessage = response.error
             }
         }

@@ -1,5 +1,7 @@
 # Third-party notices
 
+The app embeds [Sparkle 2](https://sparkle-project.org/). The distribution includes Sparkle's license and third-party notices in `Contents/Resources/Sparkle-LICENSE.txt`.
+
 The read-only AppleSMC layout and value decoding in `SMCFanReader.swift` is adapted from [Stats](https://github.com/exelban/stats).
 
 MIT License

@@ -18,4 +18,6 @@ If Continuum cannot restore normal sleep, run:
 sudo pmset -a disablesleep 0
 ```
 
-Continuum does not install kernel extensions and does not access the network.
+Continuum does not install kernel extensions. The privileged helper has no networking or update installation API. The menu bar app checks a signed Sparkle feed on GitHub when requested or when daily checks are enabled (off by default). Like other HTTPS requests these expose the client IP and user agent to the host. System profiling is off. No sensor readings or sleep settings are submitted.
+
+The app requires a matching feed bundle identifier and EdDSA signatures on both the feed and full package. A failed feed signature does not expire into a fallback mode. Keep the signing key separate from the repository. Local tests generate disposable keys, use a separate bundle identifier, and stop before installer authorization.

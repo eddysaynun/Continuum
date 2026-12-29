@@ -2,6 +2,8 @@
 .build/
 build/
 DerivedData/
+__pycache__/
+.ruff_cache/
 
 # SwiftPM and Xcode user state
 .swiftpm/

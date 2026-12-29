@@ -11,6 +11,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
         configureStatusItem()
+        if Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
+            do {
+                try AppModel.shared.updates.start()
+            } catch {
+                NSApp.presentError(error)
+            }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
