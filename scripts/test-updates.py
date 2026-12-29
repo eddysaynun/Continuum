@@ -115,6 +115,18 @@ def test(work, server):
     try:
         server.feed = signed
         run("default", "automatic checks off", "--idle")
+        subprocess.run(
+            [
+                "defaults",
+                "write",
+                identifier,
+                "SUEnableAutomaticChecks",
+                "-bool",
+                "true",
+            ],
+            check=True,
+        )
+        run("legacy checks only", "automatic checks off", "--idle")
         # Verify that an empty signed channel works before the first public release.
         feed.write_bytes(
             signed[: signed.index(b"<item>")] + signed[signed.index(b"</channel>") :]
@@ -123,6 +135,7 @@ def test(work, server):
         server.feed = feed.read_bytes()
         run("empty feed", "no update")
         server.feed = signed
+        run("manual confirmation", f"found {build} package")
         run("current", "no update", current=build)
         run("downgrade", "no update", current=build + 1)
         run("keep awake", "Continuum.Update 2", "--active", status=1)
@@ -147,6 +160,8 @@ def test(work, server):
             ["defaults", "delete", identifier], check=False, stderr=subprocess.DEVNULL
         )
         run("automatic", "download complete", "--auto", download=True)
+        run("disable after relaunch", "automatic checks off", "--idle", "--disable")
+        run("disabled after relaunch", "automatic checks off", "--idle")
         (downloaded,) = cache.rglob("*.pkg")
         assert downloaded.read_bytes() == server.package
         verify = [TOOLS / "sign_update", *key_args, "--verify", downloaded, sig]

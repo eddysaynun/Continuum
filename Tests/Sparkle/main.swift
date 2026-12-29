@@ -10,8 +10,11 @@ final class TestDriver: NSObject, SPUUserDriver {
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) { exit(2) }
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {}
     func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        precondition(!CommandLine.arguments.contains("--auto"), "Automatic download requested confirmation")
         print("found", appcastItem.versionString, appcastItem.installationType)
-        reply(.install)
+        // Manual checks should wait here without downloading anything.
+        reply(.dismiss)
+        exit(0)
     }
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {}
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) { exit(3) }
@@ -27,7 +30,8 @@ final class TestDriver: NSObject, SPUUserDriver {
     func showDownloadInitiated(cancellation: @escaping () -> Void) {}
     func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {}
     func showDownloadDidReceiveData(ofLength length: UInt64) {}
-    func showDownloadDidStartExtractingUpdate() {
+    func showDownloadDidStartExtractingUpdate() { exit(8) }
+    func downloadFinished() {
         // Simulate the relaunch callback with a counter instead of an installer.
         active = true
         var calls = 0
@@ -48,6 +52,13 @@ final class TestDriver: NSObject, SPUUserDriver {
     func dismissUpdateInstallation() {}
 }
 
+// Catch both silent and interactive downloads before Sparkle starts extraction.
+extension UpdateController {
+    @objc func updater(_ updater: SPUUpdater, didDownloadUpdate item: SUAppcastItem) {
+        driver.downloadFinished()
+    }
+}
+
 if CommandLine.arguments.contains("--key") {
     let key = Curve25519.Signing.PrivateKey()
     try key.rawRepresentation.base64EncodedData().write(to: URL(fileURLWithPath: CommandLine.arguments.last!))
@@ -61,12 +72,17 @@ let controller = UpdateController(userDriver: driver) { driver.active }
 try controller.start()
 precondition(controller.responds(to: #selector(SPUUpdaterDelegate.updater(_:shouldPostponeRelaunchForUpdate:untilInvokingBlock:))))
 if CommandLine.arguments.contains("--idle") {
-    precondition(!controller.automaticChecks)
+    if CommandLine.arguments.contains("--disable") {
+        precondition(controller.automaticUpdates)
+        controller.setAutomaticUpdates(false)
+    }
+    precondition(!controller.automaticUpdates)
     RunLoop.main.run(until: Date().addingTimeInterval(2))
     print("automatic checks off")
     exit(0)
 } else if CommandLine.arguments.contains("--auto") {
-    controller.setAutomaticChecks(true)
+    controller.setAutomaticUpdates(true)
+    precondition(controller.automaticUpdates)
 } else {
     controller.check()
 }

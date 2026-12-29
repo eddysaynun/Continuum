@@ -25,7 +25,7 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 - Fails closed when critical sensors remain unavailable for 15 seconds.
 - Optional launch at login and a separate, off-by-default restore-after-reboot policy.
 - Narrow, authenticated XPC boundary with no generic shell or command execution.
-- Monitoring and sleep protection run locally. Sparkle contacts GitHub on request or when you opt into daily checks. Sensor readings stay on your Mac.
+- Monitoring and sleep protection run locally. Sparkle contacts GitHub on request or when you enable automatic updates. Sensor readings stay on your Mac.
 - Builds with Apple Command Line Tools; the full Xcode application is not required.
 
 ## Safety defaults
@@ -86,9 +86,9 @@ Enter your administrator password when prompted. Continuum opens its main window
 
 ## Update the app and helper
 
-Choose **打开详情 → … → 检查更新** to check manually. Enable **每天自动检查更新** to let Sparkle check about every 24 hours while the app runs. This is off by default. **版本记录** shows the current version and opens GitHub Releases.
+Choose **打开详情 → … → 检查更新** to check manually. Enable **自动更新** to let Sparkle check about every 24 hours while the app runs and download eligible updates in the background. This is off by default. If you previously enabled checks only, opt in again to allow downloads. **版本记录** shows the current version and opens GitHub Releases.
 
-After you confirm an update, Sparkle downloads the complete PKG. The feed and package require signatures. macOS still requires administrator authorization for installation. Keep Awake delays updates. Version 0.3.3 is available for manual download on GitHub Releases only. It is absent from the Sparkle feed. Earlier builds need one manual upgrade to a version with Sparkle.
+Manual checks ask before downloading the complete PKG. Sparkle verifies the signed feed and package. macOS still requires administrator authorization for installation. Keep Awake delays updates. Version 0.3.3 is available for manual download on GitHub Releases only. It is absent from the Sparkle feed. Earlier builds need one manual upgrade to a version with Sparkle.
 
 Keep the lid open, turn off Keep Awake, and finish tasks that require uninterrupted operation. Updating restores normal sleep. **Skip uninstallation** to preserve your settings.
 

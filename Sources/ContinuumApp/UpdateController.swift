@@ -5,7 +5,7 @@ import Sparkle
 @MainActor
 final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
     @Published private(set) var canCheck = false
-    @Published private(set) var automaticChecks = false
+    @Published private(set) var automaticUpdates = false
 
     private let keepAwakeEnabled: () -> Bool
     @Published private var pendingInstall: (() -> Void)?
@@ -21,17 +21,24 @@ final class UpdateController: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 
     func start() throws {
+        // The old check-only preference was not permission to download packages.
+        if updater.automaticallyChecksForUpdates && !updater.automaticallyDownloadsUpdates {
+            updater.automaticallyChecksForUpdates = false
+        }
         try updater.start()
         updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)
-        updater.publisher(for: \.automaticallyChecksForUpdates).assign(to: &$automaticChecks)
+        updater.publisher(for: \.automaticallyDownloadsUpdates).assign(to: &$automaticUpdates)
     }
 
     func check() {
         updater.checkForUpdates()
     }
 
-    func setAutomaticChecks(_ enabled: Bool) {
-        updater.automaticallyChecksForUpdates = enabled
+    func setAutomaticUpdates(_ enabled: Bool) {
+        // Sparkle only accepts download preferences while scheduled checks are enabled.
+        if enabled { updater.automaticallyChecksForUpdates = true }
+        updater.automaticallyDownloadsUpdates = enabled
+        if !enabled { updater.automaticallyChecksForUpdates = false }
     }
 
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {

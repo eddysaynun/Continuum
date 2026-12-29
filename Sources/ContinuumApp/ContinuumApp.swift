@@ -475,9 +475,9 @@ private struct UpdateOptions: View {
             Button("检查更新…", action: updates.check)
                 .disabled(!updates.canCheck)
         }
-        Toggle("每天自动检查更新", isOn: Binding(
-            get: { updates.automaticChecks },
-            set: updates.setAutomaticChecks
+        Toggle("自动更新", isOn: Binding(
+            get: { updates.automaticUpdates },
+            set: updates.setAutomaticUpdates
         ))
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
            let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
