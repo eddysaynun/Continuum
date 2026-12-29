@@ -11,6 +11,7 @@ struct PersistedState: Codable {
     // Optional so previously installed helpers' JSON still decodes.
     var sleepRecoveryPending: Bool?
     var batteryReserve: Int?
+    var pendingStart: Bool?
     var pendingEnd: SessionEndReason?
     var sessionPolicy: SessionPolicy?
     var temporaryDuration: SessionDuration?
@@ -23,10 +24,13 @@ struct PersistedState: Codable {
         return policy
     }
 
+    var isTimed: Bool { policy.duration != .unlimited || timer != nil || temporaryDuration != nil }
+
     mutating func endSession() {
         wasActive = false
         timer = nil
         temporaryDuration = nil
+        pendingStart = nil
         pendingEnd = nil
     }
 }
@@ -59,6 +63,7 @@ final class ProtectionEngine {
     private var sampledAtUptime: TimeInterval
     private var lastVerified: TimeInterval = 0
     private var sleepObservation: SleepObservation?
+    private var failedSleepCheckAt: TimeInterval?
     private var saveFailed = false
 
     /// A GUI reading an idle Mac can sample on demand. A running session,
@@ -106,6 +111,7 @@ final class ProtectionEngine {
         result.batteryReserve = safety.batteryReserve
         result.sleepRecoveryPending = state.sleepRecoveryPending == true
         result.sleepObservation = sleepObservation
+        result.sleepCheckFailed = failedSleepCheckAt != nil
         result.stateSaveFailed = saveFailed
         result.sessionPolicy = state.policy
         result.temporarySession = safety.keepAwakeRequested && state.temporaryDuration != nil
@@ -139,7 +145,8 @@ final class ProtectionEngine {
                 // Immediately re-evaluate protection after wake or a delayed timer.
                 tick()
             }
-            if !needsMonitoring, sleepObservation?.disabled == true, io.elapsed - lastVerified >= 15 {
+            if !needsMonitoring, sleepObservation?.disabled == true || failedSleepCheckAt != nil,
+               io.elapsed - (failedSleepCheckAt ?? lastVerified) >= SafetyController.staleInterval {
                 _ = try? readSleepSetting()
             }
         case .inspectStatus:
@@ -230,18 +237,28 @@ final class ProtectionEngine {
     }
 
     private func readSleepSetting() throws -> Bool {
-        sleepObservation = nil
-        let disabled = try io.isSleepDisabled()
-        sleepObservation = SleepObservation(disabled: disabled, checkedAt: io.wallTime)
-        lastVerified = io.elapsed
-        return disabled
+        try verifySleep { try io.isSleepDisabled() }
     }
 
     private func applySleepSetting(disabled: Bool) throws {
-        sleepObservation = nil
-        try io.setSleepDisabled(disabled)
-        sleepObservation = SleepObservation(disabled: disabled, checkedAt: io.wallTime)
-        lastVerified = io.elapsed
+        _ = try verifySleep {
+            try io.setSleepDisabled(disabled)
+            return disabled
+        }
+    }
+
+    private func verifySleep(_ check: () throws -> Bool) throws -> Bool {
+        do {
+            let disabled = try check()
+            sleepObservation = SleepObservation(disabled: disabled, checkedAt: io.wallTime)
+            failedSleepCheckAt = nil
+            lastVerified = io.elapsed
+            return disabled
+        } catch {
+            sleepObservation = nil
+            failedSleepCheckAt = io.elapsed
+            throw error
+        }
     }
 
     func tick() {
@@ -258,7 +275,7 @@ final class ProtectionEngine {
         } else if let reason = endCondition(at: now) {
             // disable() enters pending recovery itself if the system write fails.
             try? disable(reason)
-        } else if sleepObservation?.disabled == false || now - lastVerified >= SafetyController.staleInterval {
+        } else if sleepObservation?.disabled != true || now - lastVerified >= SafetyController.staleInterval {
             // Do not fight an external change to the system setting.
             guard (try? readSleepSetting()) == true else {
                 forceRecovery(.stateVerificationFailed)
@@ -271,7 +288,7 @@ final class ProtectionEngine {
         if state.policy.requiresAC, reading.onACPower != true {
             return reading.onACPower == nil ? .powerUnavailable : .unplugged
         }
-        if state.policy.duration != .unlimited || state.timer != nil {
+        if state.isTimed {
             guard let timer = state.timer, timer.matches(state.policy.duration), timer.remaining(at: now) > 0 else {
                 return .timeLimit
             }
@@ -292,23 +309,23 @@ final class ProtectionEngine {
             try disable(reason)
             return
         }
+        // On a same-boot restart the helper already verified the live setting.
+        // Rewriting it here could undo a concurrent change by another application.
+        if resuming { return }
         do {
-            // Persist ownership before changing the system. A crash before the write
-            // is harmless: a same-boot restart also requires SleepDisabled == 1.
+            // A new session is eligible for restoration only after the OS write was verified.
             try saveChange {
                 $0.wasActive = true
+                $0.pendingStart = true
                 $0.bootID = io.bootID
                 $0.originalSleepDisabled = original
-                if !resuming {
-                    $0.temporaryDuration = temporary
-                    $0.timer = SessionTimer(duration: $0.policy.duration, now: now)
-                }
+                $0.temporaryDuration = temporary
+                $0.timer = SessionTimer(duration: $0.policy.duration, now: now)
             }
-            try applySleepSetting(disabled: true)
-            if !resuming {
-                record(.started(state.policy))
-                persistCurrent()
-            }
+            if sleepObservation?.disabled != true { try applySleepSetting(disabled: true) }
+            state.pendingStart = nil
+            record(.started(state.policy))
+            persistCurrent()
         } catch {
             forceRecovery(.stateVerificationFailed)
             throw RuntimeError("开启失败，已触发休眠保护。")
@@ -388,6 +405,21 @@ final class ProtectionEngine {
             try? finishStop(reason)
             return
         }
+        if state.pendingStart == true {
+            // The last start may have been interrupted on either side of the write.
+            // Never resume an unconfirmed session, even with reboot restoration enabled.
+            do {
+                if try readSleepSetting(), !(state.originalSleepDisabled && state.bootID == io.bootID) {
+                    try applySleepSetting(disabled: false)
+                }
+                state.endSession()
+                record(.ended(.restart))
+                persistCurrent()
+            } catch {
+                forceRecovery(.stateVerificationFailed)
+            }
+            return
+        }
         guard state.wasActive else {
             // Older helpers could persist the latch even if the restoration failed.
             if let reason = state.latchedReason, (try? readSleepSetting()) != false {
@@ -402,7 +434,7 @@ final class ProtectionEngine {
                 restoreAfterReboot: state.restoreAfterReboot, currentSleepDisabled: disabled
             )
             let sameBoot = state.bootID == io.bootID
-            let timedReboot = !sameBoot && (state.policy.duration != .unlimited || state.timer != nil)
+            let timedReboot = !sameBoot && state.isTimed
             guard resume, state.latchedReason == nil, !timedReboot else {
                 if disabled { try applySleepSetting(disabled: false) }
                 state.endSession()

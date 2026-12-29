@@ -21,7 +21,7 @@ final class AppModel: ObservableObject {
     var connectionFailed: Bool { connectionIssue != nil }
 
     lazy var updates = UpdateController(canConfirmSleep: { [weak self] in
-        self?.canConfigure == true
+        self?.readyToInstall == true
     }) { [weak self] in
         self?.snapshot.mayPreventSleep ?? true
     }
@@ -57,6 +57,15 @@ final class AppModel: ObservableObject {
 
     var canConfigure: Bool { snapshot.helperConnected && !commandPending }
 
+    // The installer always restores system sleep. Do not authorize it based on a
+    // stale observation, an unverified command, or a failed critical state write.
+    var readyToInstall: Bool {
+        guard canConfigure, !snapshot.mayPreventSleep, snapshot.stateSaveFailed != true else { return false }
+        guard snapshot.sleepCheckFailed != nil else { return true } // Legacy helper.
+        guard let observation = snapshot.sleepObservation, !observation.disabled else { return false }
+        return (0...5).contains(Date.now.timeIntervalSince(observation.checkedAt))
+    }
+
     var startBlocker: String? {
         guard snapshot.helperConnected, !snapshot.keepAwakeEnabled else { return nil }
         if snapshot.sessionPolicy?.requiresAC == true && snapshot.onACPower != true {
@@ -80,7 +89,12 @@ final class AppModel: ObservableObject {
             guard now - requestedAt >= .seconds(8) else { return }
             disconnect(.timeout)
         }
-        send(.snapshot, at: now)
+        if canConfigure, updates.waitingForSleep, !snapshot.mayPreventSleep,
+           snapshot.stateSaveFailed != true, !readyToInstall {
+            send(.inspectStatus, at: now)
+        } else {
+            send(.snapshot, at: now)
+        }
     }
 
     func reconnect() {
@@ -179,7 +193,12 @@ final class AppModel: ObservableObject {
                 self.snapshot = response.snapshot
                 self.notices.observe(response.snapshot)
             }
-            if request != .snapshot || response.error != nil { self.errorMessage = response.error }
+            if request == .inspectStatus && response.snapshot.sleepCheckFailed == true {
+                // The persistent status banner already explains how to retry.
+                self.errorMessage = nil
+            } else if request != .snapshot || response.error != nil {
+                self.errorMessage = response.error
+            }
             self.updates.resumeIfSafe()
         }
     }

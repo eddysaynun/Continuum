@@ -27,6 +27,7 @@ extension RuntimeSnapshot {
     var statusText: String {
         guard helperConnected else { return "保护服务未连接" }
         if sleepRecoveryPending == true { return "休眠恢复中" }
+        if sleepCheckFailed == true { return "休眠状态未确认" }
         if sleepBlockedExternally { return "系统仍禁止休眠" }
         if safetyReason != nil { return "保护事件待确认" }
         if stateSaveFailed == true { return "设置保存失败" }
@@ -41,7 +42,8 @@ extension RuntimeSnapshot {
     }
 
     var needsAttention: Bool {
-        if sleepRecoveryPending == true || safetyReason != nil || stateSaveFailed == true || sleepBlockedExternally { return true }
+        if sleepRecoveryPending == true || sleepCheckFailed == true || safetyReason != nil ||
+            stateSaveFailed == true || sleepBlockedExternally { return true }
         guard helperConnected else { return false }
         return batteryPercent == nil || hottestTemperature == nil || batteryTooLow || tooHot
     }

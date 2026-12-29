@@ -85,6 +85,7 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var safetyReason: String?
     public var sleepRecoveryPending: Bool?
     public var sleepObservation: SleepObservation?
+    public var sleepCheckFailed: Bool?
     public var sleepBlockedExternally: Bool {
         helperConnected && !keepAwakeEnabled && sleepRecoveryPending != true && sleepObservation?.disabled == true
     }
@@ -98,7 +99,9 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
         guard case .ended(let reason) = events?.first?.kind else { return nil }
         return reason
     }
-    public var mayPreventSleep: Bool { keepAwakeEnabled || sleepRecoveryPending == true || sleepBlockedExternally }
+    public var mayPreventSleep: Bool {
+        keepAwakeEnabled || sleepRecoveryPending == true || sleepBlockedExternally || sleepCheckFailed == true
+    }
     public var helperConnected: Bool
     public var restoreAfterReboot: Bool
     public var fanControlAvailable: Bool

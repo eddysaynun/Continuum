@@ -123,10 +123,12 @@ private struct StatusBanners: View {
             }
             .padding(11)
             .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-        } else if model.snapshot.sleepBlockedExternally {
+        } else if model.snapshot.sleepBlockedExternally || model.snapshot.sleepCheckFailed == true {
             HStack(spacing: 10) {
                 Image(systemName: "moon.zzz").foregroundStyle(.orange)
-                Text("合盖已关，其他设置仍在阻止系统休眠。").font(.callout)
+                Text(model.snapshot.sleepBlockedExternally
+                     ? "合盖已关，其他设置仍在阻止系统休眠。"
+                     : "休眠状态未确认，请保持屏幕打开。").font(.callout)
                 Spacer()
                 Button("复查", action: model.inspectStatus).disabled(!model.canConfigure)
             }

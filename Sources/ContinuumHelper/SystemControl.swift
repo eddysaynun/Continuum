@@ -55,13 +55,18 @@ enum SleepControl {
     }
 
     static func parseDisabled(_ output: String) throws -> Bool {
-        for line in output.split(separator: "\n") {
+        // A missing, duplicated or ambiguous setting cannot authorize an update.
+        var result: Bool?
+        for line in output.split(whereSeparator: \Character.isNewline) {
             let fields = line.split(whereSeparator: \Character.isWhitespace)
-            if fields.first == "SleepDisabled", fields.count >= 2, fields[1] == "0" || fields[1] == "1" {
-                return fields[1] == "1"
+            guard fields.first == "SleepDisabled" else { continue }
+            guard result == nil, fields.count == 2, fields[1] == "0" || fields[1] == "1" else {
+                throw SleepControlError.unreadableState
             }
+            result = fields[1] == "1"
         }
-        throw SleepControlError.unreadableState
+        guard let result else { throw SleepControlError.unreadableState }
+        return result
     }
 
     static func setDisabled(_ disabled: Bool) throws {

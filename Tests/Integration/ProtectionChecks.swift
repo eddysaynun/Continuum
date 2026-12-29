@@ -71,7 +71,10 @@ extension IntegrationChecks {
         let on = try SleepControl.parseDisabled("System-wide power settings:\n SleepDisabled\t 1\n")
         let off = try SleepControl.parseDisabled(" SleepDisabled 0")
         precondition(on && !off)
-        precondition((try? SleepControl.parseDisabled(" SleepDisabled ?")) == nil)
+        for invalid in ["", " SleepDisabled ?", "SleepDisabled 10", "SleepDisabled 1 0",
+                        "SleepDisabled 0\nSleepDisabled 1", "SleepDisabled\nSleepDisabled 0"] {
+            precondition((try? SleepControl.parseDisabled(invalid)) == nil)
+        }
 
         let idle = TestHardware()
         let standby = ProtectionEngine(io: idle)
