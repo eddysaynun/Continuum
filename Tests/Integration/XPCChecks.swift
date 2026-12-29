@@ -16,7 +16,13 @@ private final class InMemoryService: NSObject, NSXPCListenerDelegate {
 
 extension IntegrationChecks {
     @MainActor static func checkXPC() {
+        let idleDevice = TestHardware()
+        let idleRuntime = HelperRuntime(io: idleDevice)
         let device = TestHardware()
+        let restored = DispatchSemaphore(value: 0)
+        device.onVerifiedWrite = { disabled in
+            if !disabled { restored.signal() }
+        }
         let endpoint = InMemoryService(io: device)
         let listener = NSXPCListener.anonymous()
         listener.delegate = endpoint
@@ -54,15 +60,16 @@ extension IntegrationChecks {
         // Expire the session with no client connected. Only the runtime timer may end it.
         initial.invalidate()
         device.elapsed = 2700
-        RunLoop.main.run(until: Date().addingTimeInterval(3.15))
+        precondition(restored.wait(timeout: .now() + 8) == .success, "helper did not end the session autonomously")
+        withExtendedLifetime(idleRuntime) {
+            precondition(idleDevice.samples == 1, "idle service kept sampling with no clients")
+        }
         let second = XPCChannel(connection: NSXPCConnection(listenerEndpoint: listener.endpoint))
         defer { second.invalidate() }
         let reopened = AppModel(monitor: false) { second }
         reopened.refresh()
-        wait {
-            if reopened.canConfigure && reopened.snapshot.keepAwakeEnabled { reopened.refresh() }
-            return reopened.snapshot.lastSessionEnd == .timeLimit
-        }
+        wait { reopened.canConfigure }
+        precondition(reopened.snapshot.lastSessionEnd == .timeLimit)
         precondition(!reopened.snapshot.keepAwakeEnabled && reopened.snapshot.sessionPolicy == policy)
         reopened.clearEvents()
         wait { reopened.canConfigure }

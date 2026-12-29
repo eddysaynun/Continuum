@@ -45,9 +45,9 @@ static CFDictionaryRef temperature_matching(void) {
     return result;
 }
 
-int continuum_read_temperatures(ContinuumTemperatureReading *readings, size_t capacity) {
-    if (readings == NULL || capacity == 0) return 0;
-
+// The protection loop needs one scalar. Name lookup is required only by the
+// diagnostic probe and by sensors whose fixed-point values need conversion.
+static int read_temperatures(ContinuumTemperatureReading *readings, size_t capacity, double *hottest) {
     IOHIDEventSystemClientRef client = IOHIDEventSystemClientCreate(kCFAllocatorDefault);
     if (client == NULL) return -1;
 
@@ -72,28 +72,42 @@ int continuum_read_temperatures(ContinuumTemperatureReading *readings, size_t ca
         CFRelease(event);
         if (!isfinite(value) || value <= 0) continue;
 
-        CFStringRef product = (CFStringRef)IOHIDServiceClientCopyProperty(service, CFSTR("Product"));
-        char name[64] = "Unknown sensor";
-        if (product != NULL) {
-            if (CFGetTypeID(product) == CFStringGetTypeID() &&
-                !CFStringGetCString(product, name, sizeof(name), kCFStringEncodingUTF8)) {
-                strcpy(name, "Unknown sensor");
+        char name[sizeof(readings[0].name)] = "Unknown sensor";
+        if (readings != NULL || value > 130.0) {
+            CFStringRef product = (CFStringRef)IOHIDServiceClientCopyProperty(service, CFSTR("Product"));
+            if (product != NULL) {
+                if (CFGetTypeID(product) == CFStringGetTypeID() &&
+                    !CFStringGetCString(product, name, sizeof(name), kCFStringEncodingUTF8)) {
+                    strcpy(name, "Unknown sensor");
+                }
+                CFRelease(product);
             }
-            CFRelease(product);
         }
 
         if (strstr(name, "tdev") != NULL && value > 130.0) value /= 256.0;
         if (value > 130.0) continue;
 
-        strncpy(readings[outputCount].name, name, sizeof(readings[outputCount].name) - 1);
-        readings[outputCount].name[sizeof(readings[outputCount].name) - 1] = '\0';
-        readings[outputCount].celsius = value;
+        if (hottest != NULL && value > *hottest) *hottest = value;
+        if (readings != NULL) {
+            memcpy(readings[outputCount].name, name, sizeof(name));
+            readings[outputCount].celsius = value;
+        }
         outputCount++;
     }
 
     CFRelease(services);
     CFRelease(client);
     return (int)outputCount;
+}
+
+int continuum_read_temperatures(ContinuumTemperatureReading *readings, size_t capacity) {
+    if (readings == NULL || capacity == 0) return 0;
+    return read_temperatures(readings, capacity, NULL);
+}
+
+double continuum_hottest_temperature(void) {
+    double hottest = 0;
+    return read_temperatures(NULL, SIZE_MAX, &hottest) > 0 ? hottest : 0;
 }
 
 int continuum_read_power(ContinuumPowerReading *reading) {

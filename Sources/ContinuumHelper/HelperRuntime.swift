@@ -4,7 +4,7 @@ import Foundation
 final class HelperRuntime: NSObject, ContinuumHelperProtocol {
     private let queue = DispatchQueue(label: "com.edward.continuum.runtime")
     private let engine: ProtectionEngine
-    private let timer: DispatchSourceTimer
+    private var timer: DispatchSourceTimer?
 
     override convenience init() {
         self.init(io: SystemProtectionIO())
@@ -12,10 +12,25 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
 
     init(io: ProtectionIO) {
         engine = ProtectionEngine(io: io)
-        timer = DispatchSource.makeTimerSource(queue: queue)
         super.init()
-        timer.schedule(deadline: .now() + 3, repeating: 3)
-        timer.setEventHandler { [weak self] in self?.engine.tick() }
+        updateMonitoring()
+    }
+
+    private func updateMonitoring() {
+        guard engine.needsMonitoring else {
+            timer?.cancel()
+            timer = nil
+            return
+        }
+        guard timer == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        self.timer = timer
+        timer.schedule(deadline: .now() + 3, repeating: 3, leeway: .milliseconds(150))
+        timer.setEventHandler { [weak self] in
+            guard let self, self.engine.needsMonitoring else { return }
+            self.engine.tick()
+            self.updateMonitoring()
+        }
         timer.resume()
     }
 
@@ -27,6 +42,7 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
             } else {
                 response = HelperResponse(snapshot: engine.snapshot, error: "不支持此操作，请同步更新应用和保护服务。")
             }
+            updateMonitoring()
             reply((try? JSONEncoder().encode(response)) ?? Data())
         }
     }
@@ -35,7 +51,7 @@ final class HelperRuntime: NSObject, ContinuumHelperProtocol {
 private final class SystemProtectionIO: ProtectionIO {
     let bootID = BootSession.identifier()
     private let stateURL = URL(fileURLWithPath: "/Library/Application Support/Continuum/state.json")
-    private var fanReader = try? SMCFanReader()
+    private var fan = FanSampler()
     private let secondsPerTick: Double = {
         var scale = mach_timebase_info_data_t()
         mach_timebase_info(&scale)
@@ -46,12 +62,12 @@ private final class SystemProtectionIO: ProtectionIO {
     var elapsed: TimeInterval { Double(mach_continuous_time()) * secondsPerTick }
 
     func sample() -> HardwareSample {
-        let hottest = try? TemperatureSensors.read().map(\.celsius).max()
+        let hottest = try? TemperatureSensors.hottest()
         let power = try? PowerSensors.read()
         return HardwareSample(
             sensors: SensorSample(batteryPercent: power?.percent, hottestTemperature: hottest),
             onACPower: power?.onACPower,
-            fanRPM: try? fanReader?.currentRPM()
+            fanRPM: fan.read(at: elapsed)
         )
     }
 

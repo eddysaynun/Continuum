@@ -38,7 +38,7 @@ These changes are in the source tree and are absent from the 0.3.4 installer. Us
 - **History** shows the last 20 starts, stops and protection events on this Mac, including battery and temperature at the time. This history is shared across local users. Acknowledge any pending safety event before clearing it.
 - Open Settings with `⌘,` to show an icon, temperature or remaining time in the menu bar. Optional alerts for automatic stops and safety events request permission only when enabled. Alerts require the app to be running. The helper continues recording events after the app quits.
 
-The helper checks roughly every three seconds. Timers survive quitting the UI and restarting the helper, and end when the Mac reboots. Stopping manually restores the previous sleep setting. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
+The helper checks active sessions roughly every three seconds. When the app quits with no running session or pending recovery, the helper stops periodic sampling. Timers survive quitting the UI and restarting the helper, and end when the Mac reboots. Stopping manually restores the previous sleep setting. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
 
 ## Safety defaults
 
@@ -128,7 +128,7 @@ Privileged operations are isolated from the GUI behind a narrow, authenticated i
 
 Battery data comes from IOKit power-source APIs. Temperature data comes from the local IOKit HID event system because the tested M5 does not expose the older `powermetrics smc` sampler.
 
-Manual fan control is intentionally unavailable. Continuum reads the current fan speed every three seconds while leaving fan management to macOS; it never writes SMC fan values. The read-only key handling follows the approach used by [Stats](https://github.com/exelban/stats/blob/master/SMC/smc.swift).
+Manual fan control is intentionally unavailable. Continuum reads the current fan speed and retries failed connections after 30 seconds. It leaves fan management to macOS and never writes SMC fan values. The read-only key handling follows the approach used by [Stats](https://github.com/exelban/stats/blob/master/SMC/smc.swift).
 
 ## Development
 

@@ -135,3 +135,28 @@ final class SMCFanReader {
         )
     }
 }
+
+/// Keep a healthy SMC connection, but recover from an unavailable or invalidated
+/// connection without repeatedly opening it on fanless machines.
+struct FanSampler {
+    typealias Reader = () throws -> Int
+    private let open: () throws -> Reader
+    private var reader: Reader?
+    private var nextAttempt: TimeInterval = 0
+
+    init(open: @escaping () throws -> Reader = { try SMCFanReader().currentRPM }) {
+        self.open = open
+    }
+
+    mutating func read(at now: TimeInterval) -> Int? {
+        guard now >= nextAttempt else { return nil }
+        do {
+            if reader == nil { reader = try open() }
+            return try reader?()
+        } catch {
+            reader = nil
+            nextAttempt = now + 30
+            return nil
+        }
+    }
+}

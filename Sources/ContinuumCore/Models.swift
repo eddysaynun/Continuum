@@ -20,6 +20,12 @@ public enum SensorError: LocalizedError {
 }
 
 public enum TemperatureSensors {
+    public static func hottest() throws -> Double {
+        let value = continuum_hottest_temperature()
+        guard value > 0 else { throw SensorError.unavailable }
+        return value
+    }
+
     public static func read() throws -> [TemperatureReading] {
         var buffer = Array(
             repeating: ContinuumTemperatureReading(),

@@ -14,6 +14,7 @@ typedef struct {
 } ContinuumPowerReading;
 
 int continuum_read_temperatures(ContinuumTemperatureReading *readings, size_t capacity);
+double continuum_hottest_temperature(void);
 int continuum_read_power(ContinuumPowerReading *reading);
 
 #endif

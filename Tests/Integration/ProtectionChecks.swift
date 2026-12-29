@@ -23,6 +23,7 @@ final class TestHardware: ProtectionIO {
     var loadFails = false
     var samples = 0
     var writes: [Bool] = []
+    var onVerifiedWrite: ((Bool) -> Void)?
 
     func sample() -> HardwareSample {
         samples += 1
@@ -39,6 +40,7 @@ final class TestHardware: ProtectionIO {
         writes.append(value)
         if writeFails { throw Failure.simulated }
         disabled = value
+        onVerifiedWrite?(value)
     }
 
     func load() throws -> PersistedState? {
@@ -71,6 +73,40 @@ extension IntegrationChecks {
         precondition(on && !off)
         precondition((try? SleepControl.parseDisabled(" SleepDisabled ?")) == nil)
 
+        let idle = TestHardware()
+        let standby = ProtectionEngine(io: idle)
+        precondition(!standby.needsMonitoring)
+        idle.elapsed = 60
+        idle.temperature = 68
+        let fresh = standby.perform(.snapshot).snapshot
+        precondition(fresh.hottestTemperature == 68 && fresh.sampledAt == idle.wallTime)
+        for _ in 0..<10 { _ = standby.perform(.snapshot) }
+        precondition(idle.samples == 2)
+        _ = standby.perform(.setKeepAwake(true))
+        precondition(standby.needsMonitoring)
+        idle.elapsed += 9
+        idle.temperature = 90
+        precondition(standby.perform(.snapshot).snapshot.safetyReason == "overTemperature")
+        precondition(!standby.needsMonitoring && !idle.disabled)
+        var opens = 0
+        var readerFails = false
+        var fan = FanSampler {
+            opens += 1
+            if opens == 1 { throw TestHardware.Failure.simulated }
+            return {
+                if readerFails { throw TestHardware.Failure.simulated }
+                return 0
+            }
+        }
+        precondition(fan.read(at: 0) == nil && opens == 1)
+        precondition(fan.read(at: 29) == nil && opens == 1)
+        precondition(fan.read(at: 30) == 0 && opens == 2)
+        precondition(fan.read(at: 33) == 0 && opens == 2)
+        readerFails = true
+        precondition(fan.read(at: 36) == nil && opens == 2)
+        readerFails = false
+        precondition(fan.read(at: 66) == 0 && opens == 3)
+
         let device = TestHardware()
         let engine = ProtectionEngine(io: device)
         for _ in 0..<20 { _ = engine.perform(.snapshot) }
@@ -99,6 +135,7 @@ extension IntegrationChecks {
         device.temperature = 85
         engine.tick()
         precondition(engine.snapshot.sleepRecoveryPending == true && engine.snapshot.mayPreventSleep)
+        precondition(engine.needsMonitoring)
         precondition(device.stored?.latchedReason == .overTemperature)
         precondition(device.stored?.wasActive == false)
         precondition(engine.perform(.acknowledgeSafety).error != nil)

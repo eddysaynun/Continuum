@@ -47,8 +47,15 @@ final class ProtectionEngine {
     private var safety: SafetyController
     private var reading: HardwareSample
     private var sampledAt: Date
+    private var sampledAtUptime: TimeInterval
     private var lastVerified: TimeInterval = 0
     private var saveFailed = false
+
+    /// A GUI reading an idle Mac can sample on demand. A running session,
+    /// restoration or outstanding critical write must never depend on a GUI.
+    var needsMonitoring: Bool {
+        safety.keepAwakeRequested || state.sleepRecoveryPending == true || saveFailed
+    }
 
     init(io: ProtectionIO) {
         self.io = io
@@ -67,6 +74,7 @@ final class ProtectionEngine {
         state.events = Array((state.events ?? []).prefix(ProtectionEvent.limit))
         reading = io.sample()
         sampledAt = io.wallTime
+        sampledAtUptime = io.elapsed
         reconcileAfterStart()
     }
 
@@ -107,8 +115,15 @@ final class ProtectionEngine {
     private func handle(_ request: HelperRequest) throws {
         switch request {
         case .snapshot:
-            // The timer owns sampling. Additional clients only read the cached sample.
-            break
+            // Share one sample even when several windows or clients poll together.
+            // The shorter idle TTL accounts for the GUI's 3s timer tolerance.
+            let age = io.elapsed - sampledAtUptime
+            if !needsMonitoring && (age >= 2.5 || age < 0) {
+                resample()
+            } else if needsMonitoring && age >= 6 {
+                // Immediately re-evaluate protection after wake or a delayed timer.
+                tick()
+            }
         case .setKeepAwake(true):
             guard !safety.keepAwakeRequested else { return }
             guard safety.latchedReason == nil, state.sleepRecoveryPending != true else {
@@ -168,6 +183,7 @@ final class ProtectionEngine {
     private func resample() {
         reading = io.sample()
         sampledAt = io.wallTime
+        sampledAtUptime = io.elapsed
     }
 
     func tick() {
