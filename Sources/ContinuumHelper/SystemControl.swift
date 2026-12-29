@@ -80,7 +80,12 @@ enum SleepControl {
 
 enum BootSession {
     static func identifier() -> String {
-        let result = SystemCommand.run("/usr/sbin/sysctl", ["-n", "kern.boottime"])
-        return result.status == 0 ? result.output.trimmingCharacters(in: .whitespacesAndNewlines) : "unknown"
+        // A formatted kern.boottime changes when the clock or time zone changes.
+        var bytes = [CChar](repeating: 0, count: 64)
+        var length = bytes.count
+        guard sysctlbyname("kern.bootsessionuuid", &bytes, &length, nil, 0) == 0,
+              length > 0, length <= bytes.count, bytes[length - 1] == 0,
+              let uuid = UUID(uuidString: String(cString: bytes)) else { return "unknown" }
+        return uuid.uuidString
     }
 }

@@ -64,6 +64,10 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     public var safetyReason: String?
     public var sleepRecoveryPending: Bool?
     public var stateSaveFailed: Bool?
+    public var sessionPolicy: SessionPolicy?
+    public var remainingSeconds: Int?
+    public var canExtendSession: Bool?
+    public var lastSessionEnd: SessionEndReason?
     public var mayPreventSleep: Bool { keepAwakeEnabled || sleepRecoveryPending == true }
     public var helperConnected: Bool
     public var restoreAfterReboot: Bool
@@ -106,6 +110,8 @@ public enum HelperRequest: Codable, Equatable, Sendable {
     case acknowledgeSafety
     case setThermalLimit(Double)
     case setRestoreAfterReboot(Bool)
+    case setSessionPolicy(SessionPolicy)
+    case extendSession
     case setFanMode(FanMode, rpm: Int?)
 }
 

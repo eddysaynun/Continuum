@@ -52,26 +52,7 @@ struct MenuPopover: View {
                 MetricTile(title: "电源", value: powerText, icon: "bolt.fill")
             }
 
-            ThermaCard {
-                HStack(alignment: .top, spacing: 12) {
-                    ComponentTitle(
-                        title: "盒盖后继续运行",
-                        subtitle: "外接显示器和后台任务均保持",
-                        icon: "laptopcomputer"
-                    )
-                    Spacer()
-                    Toggle(
-                        "盒盖后继续运行",
-                        isOn: Binding(
-                            get: { model.snapshot.keepAwakeEnabled },
-                            set: model.setKeepAwake
-                        )
-                    )
-                    .labelsHidden()
-                    .disabled(!canEnableKeepAwake)
-                    .accessibilityLabel("盒盖后继续运行")
-                }
-            }
+            LidModeCard(model: model)
 
             ThermaCard {
                 HStack {
@@ -106,10 +87,6 @@ struct MenuPopover: View {
         .padding(16)
         .frame(width: 400)
         .background(Color(nsColor: .windowBackgroundColor))
-    }
-
-    private var canEnableKeepAwake: Bool {
-        model.canConfigure && model.snapshot.safetyReason == nil && model.snapshot.sleepRecoveryPending != true
     }
 
     private var temperatureText: String {
@@ -204,7 +181,13 @@ private struct IdentityHeader<Trailing: View>: View {
             let fan = snapshot.fanRPM.map { "\($0.formatted()) RPM" } ?? "风扇不可用"
             return "保护中 · \(temperature) · \(fan)"
         }
-        return "已就绪"
+        switch snapshot.lastSessionEnd {
+        case .timeLimit: return "定时已结束"
+        case .unplugged: return "已断开电源，盒盖模式已结束"
+        case .powerUnavailable: return "无法确认供电，盒盖模式已结束"
+        case .restart: return "重启后已结束盒盖模式"
+        default: return "已就绪"
+        }
     }
 }
 
@@ -375,27 +358,73 @@ private struct LidModeCard: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
+        let snapshot = model.snapshot
         ThermaCard {
-            HStack(alignment: .top, spacing: 12) {
-                ComponentTitle(title: "盒盖模式", subtitle: "盒盖后允许继续运行", icon: "laptopcomputer")
+            HStack {
+                Label("盒盖模式", systemImage: "laptopcomputer")
+                    .font(.system(.body, weight: .medium))
                 Spacer()
-                Toggle(
-                    "盒盖模式",
-                    isOn: Binding(
-                        get: { model.snapshot.keepAwakeEnabled },
-                        set: model.setKeepAwake
-                    )
-                )
+                if let message = model.startBlocker, snapshot.safetyReason == nil {
+                    Text(message).font(.callout).foregroundStyle(.secondary)
+                }
+                Toggle("盒盖模式", isOn: Binding(
+                    get: { model.snapshot.keepAwakeEnabled }, set: model.setKeepAwake
+                ))
                 .labelsHidden()
-                .disabled(!model.canConfigure || model.snapshot.safetyReason != nil || model.snapshot.sleepRecoveryPending == true)
-                .accessibilityLabel("盒盖模式")
+                .toggleStyle(.switch)
+                .disabled(!model.canToggleSession)
             }
-            HStack(spacing: 8) {
-                OptionRow(title: "外接显示器", icon: "display", value: "checkmark")
-                OptionRow(title: "后台任务", icon: "moon.stars", value: "checkmark")
+            if let policy = snapshot.sessionPolicy {
+                if snapshot.keepAwakeEnabled {
+                    HStack {
+                        Label(snapshot.timeLabel, systemImage: "timer")
+                            .monospacedDigit()
+                        Spacer()
+                        if snapshot.canExtendSession == true {
+                            Button("延长 30 分钟", action: model.extendSession)
+                                .disabled(!model.canConfigure)
+                        }
+                    }
+                    Label(policy.requiresAC ? "断开电源时结束" : "允许使用电池", systemImage: "powerplug")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Group {
+                        Picker("运行时长", selection: Binding(
+                            get: { policy.duration }, set: model.setDuration
+                        )) {
+                            ForEach(SessionDuration.allCases, id: \.self) { duration in
+                                Text(duration.title).tag(duration)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        Toggle("仅接电时运行", isOn: Binding(
+                            get: { policy.requiresAC }, set: model.setRequiresAC
+                        ))
+                        .toggleStyle(.checkbox)
+                    }
+                    .disabled(!model.canConfigure || snapshot.sleepRecoveryPending == true)
+                }
             }
         }
-        .frame(maxWidth: .infinity)
+    }
+}
+
+private extension SessionDuration {
+    var title: String {
+        if self == .unlimited { return "不限时" }
+        return rawValue < 60 ? "\(rawValue) 分钟" : "\(rawValue / 60) 小时"
+    }
+}
+
+extension RuntimeSnapshot {
+    var timeLabel: String {
+        guard let seconds = remainingSeconds else { return "不限时" }
+        if seconds == 0 { return "正在结束" }
+        if seconds < 60 { return "剩余 \(seconds) 秒" }
+        let minutes = (seconds + 59) / 60
+        if minutes < 60 { return "剩余 \(minutes) 分钟" }
+        let rest = minutes % 60
+        return "剩余 \(minutes / 60) 小时" + (rest == 0 ? "" : " \(rest) 分钟")
     }
 }
 
@@ -408,34 +437,16 @@ private struct RuntimePolicyCard: View {
                 .font(.system(.body, weight: .medium))
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
-                    PolicyRow(title: "接入电源", value: "持续运行")
-                    PolicyRow(title: "使用电池", value: "持续运行")
+                    PolicyRow(title: "时长", value: snapshot.sessionPolicy?.duration.title ?? "—")
+                    PolicyRow(title: "拔电后", value: snapshot.sessionPolicy?.requiresAC == true ? "结束" : "继续")
                 }
                 GridRow {
-                    PolicyRow(title: "低于 20%", value: "自动休眠")
+                    PolicyRow(title: "低于 20%", value: "允许休眠")
                     PolicyRow(title: "温度阈值", value: "\(Int(snapshot.thermalLimit))°C")
                 }
             }
         }
         .frame(maxWidth: .infinity)
-    }
-}
-
-private struct OptionRow: View {
-    let title: String
-    let icon: String
-    let value: String
-
-    var body: some View {
-        HStack {
-            Label(title, systemImage: icon)
-            Spacer()
-            Image(systemName: value)
-                .foregroundStyle(Color.accentColor)
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
-        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -460,7 +471,7 @@ private struct StartupOptions: View {
 
     var body: some View {
         Toggle("登录时启动", isOn: Binding(get: { model.launchAtLogin }, set: model.setLaunchAtLogin))
-        Toggle("重启后恢复盒盖模式", isOn: Binding(
+        Toggle("重启后恢复不限时的盒盖模式", isOn: Binding(
             get: { model.snapshot.restoreAfterReboot },
             set: model.setRestoreAfterReboot
         ))

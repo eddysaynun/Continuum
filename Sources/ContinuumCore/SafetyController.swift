@@ -114,6 +114,8 @@ public enum BootPolicy {
     ) -> Bool {
         guard wasActive, !savedBootID.isEmpty, !currentBootID.isEmpty,
               savedBootID != "unknown", currentBootID != "unknown" else { return false }
+        // Upgrading from a formatted boot time to a boot UUID isn't proof of a reboot.
+        if UUID(uuidString: currentBootID) != nil && UUID(uuidString: savedBootID) == nil { return false }
         return savedBootID == currentBootID ? currentSleepDisabled : restoreAfterReboot
     }
 }

@@ -64,8 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let content = MenuPopover(model: .shared) { [weak self] in self?.showDetails() }
         popover.behavior = .transient
         popover.animates = true
-        popover.contentSize = NSSize(width: 400, height: 455)
-        popover.contentViewController = NSHostingController(rootView: content)
+        let controller = NSHostingController(rootView: content)
+        controller.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = controller
         statusItem = item
     }
 
@@ -79,6 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             popover.appearance = appearance
             popover.contentViewController?.view.appearance = appearance
             NSApplication.shared.activate(ignoringOtherApps: true)
+            if let view = popover.contentViewController?.view {
+                popover.contentSize = view.fittingSize
+            }
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
             isOpeningPopover = false
@@ -90,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if detailsWindow == nil {
             let controller = NSHostingController(rootView: DetailWindow(model: .shared))
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 790, height: 390),
+                contentRect: NSRect(x: 0, y: 0, width: 790, height: 420),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered,
                 defer: false

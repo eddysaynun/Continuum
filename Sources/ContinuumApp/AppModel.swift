@@ -37,6 +37,23 @@ final class AppModel: ObservableObject {
 
     var canConfigure: Bool { snapshot.helperConnected && !commandPending }
 
+    var startBlocker: String? {
+        guard snapshot.helperConnected, !snapshot.keepAwakeEnabled else { return nil }
+        if snapshot.sessionPolicy?.requiresAC == true && snapshot.onACPower != true {
+            return "请接入电源"
+        }
+        guard let battery = snapshot.batteryPercent, let temperature = snapshot.hottestTemperature else {
+            return "等待读取电量和温度"
+        }
+        if battery < SafetyController.batteryLimit { return "电量低于 20%" }
+        if temperature >= snapshot.thermalLimit { return "已达到温度阈值" }
+        return nil
+    }
+
+    var canToggleSession: Bool {
+        canConfigure && snapshot.safetyReason == nil && snapshot.sleepRecoveryPending != true && startBlocker == nil
+    }
+
     func refresh(at now: ContinuousClock.Instant = .now) {
         if let requestedAt {
             // A hung helper must not leave old sensor values on screen indefinitely.
@@ -50,6 +67,22 @@ final class AppModel: ObservableObject {
     func acknowledgeSafety() { send(.acknowledgeSafety) }
     func setThermalLimit(_ value: Double) { send(.setThermalLimit(value)) }
     func setRestoreAfterReboot(_ enabled: Bool) { send(.setRestoreAfterReboot(enabled)) }
+    func setDuration(_ duration: SessionDuration) {
+        guard var policy = snapshot.sessionPolicy, !snapshot.keepAwakeEnabled else { return }
+        policy.duration = duration
+        send(.setSessionPolicy(policy))
+    }
+
+    func setRequiresAC(_ enabled: Bool) {
+        guard var policy = snapshot.sessionPolicy, !snapshot.keepAwakeEnabled else { return }
+        policy.requiresAC = enabled
+        send(.setSessionPolicy(policy))
+    }
+
+    func extendSession() {
+        guard snapshot.canExtendSession == true else { return }
+        send(.extendSession)
+    }
 
     func setLaunchAtLogin(_ enabled: Bool) {
         do {

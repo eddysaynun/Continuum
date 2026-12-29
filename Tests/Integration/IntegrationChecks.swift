@@ -7,6 +7,7 @@ struct IntegrationChecks {
         try checkLoginItem()
         checkClient()
         try checkProtection()
+        try checkSessions()
         print("Continuum integration checks passed")
     }
 
