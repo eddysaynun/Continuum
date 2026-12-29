@@ -32,7 +32,8 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 
 These changes are in the source tree and are absent from the 0.3.4 installer. Use a matching app and helper.
 
-- Set the duration before starting Keep Awake in the overview or menu bar. The default is unlimited. Choose 15 or 30 minutes, or 1, 2, 4, or 8 hours. Extend a running timer by 30 minutes at a time, up to 8 hours total. Extensions apply to that session only.
+- Set the duration before starting Keep Awake in the overview or menu bar. The default is unlimited. Pick a preset or enter 1–480 minutes. Extend a running timer by 30 minutes at a time, up to 8 hours total. Extensions apply to that session only.
+- For a one-off timer, right-click the menu bar icon or use **临时运行** in the popover. Choose 15 or 30 minutes, or 1 or 2 hours. This keeps the saved duration and uses the same AC and safety rules.
 - **AC only** is off by default. When enabled, the helper requires external power to start. It ends the session on the next check if power is disconnected or cannot be verified. Reconnecting power leaves Keep Awake off.
 - Adjust the battery reserve from 20% to 80% in 5% increments in the overview or Settings. If a new battery or thermal threshold would immediately stop an active session, the app asks for confirmation first.
 - Select a temperature, fan speed, or battery reading to inspect the last 15 minutes or hour. Hover to see individual readings. Gaps indicate missing data. The app discards the trend when it quits.

@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .sink { [weak self] status in self?.updateStatus(status) }
         button.target = self
         button.action = #selector(togglePopover)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         let content = MenuPopover(model: .shared) { [weak self] in self?.showDetails() }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
@@ -90,7 +91,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func togglePopover() {
         guard let button = statusItem?.button else { return }
-        if popover.isShown {
+        if let event = NSApp.currentEvent, event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            popover.performClose(nil)
+            let menu = quickSessionMenu(model: .shared) { [weak self] in self?.showDetails() }
+            let anchor = NSPoint(x: button.bounds.minX, y: button.isFlipped ? button.bounds.maxY : button.bounds.minY)
+            menu.popUp(positioning: nil, at: anchor, in: button)
+        } else if popover.isShown {
             popover.performClose(nil)
         } else {
             isOpeningPopover = true

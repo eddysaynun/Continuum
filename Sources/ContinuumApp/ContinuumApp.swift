@@ -168,7 +168,16 @@ struct MenuPopover: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            IdentityHeader(snapshot: model.snapshot) { EmptyView() }
+            IdentityHeader(snapshot: model.snapshot) {
+                if model.canStartTimed {
+                    Menu("临时运行") {
+                        ForEach(SessionDuration.quickChoices, id: \.self) { choice in
+                            Button(choice.title) { model.startTimed(choice) }
+                        }
+                    }
+                    .fixedSize()
+                }
+            }
             StatusBanners(model: model)
             if model.snapshot.helperConnected {
                 MetricStrip(model: model)
@@ -447,6 +456,7 @@ private struct ProtectionCard: View {
 private struct LidModeCard: View {
     @ObservedObject var model: AppModel
     var expanded = false
+    @State private var editingDuration = false
 
     var body: some View {
         let snapshot = model.snapshot
@@ -463,7 +473,7 @@ private struct LidModeCard: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .disabled(!model.canToggleSession)
+                .disabled(!model.canToggleSession || (editingDuration && !snapshot.keepAwakeEnabled))
             }
             .frame(height: 24)
             if let policy = snapshot.sessionPolicy {
@@ -478,24 +488,20 @@ private struct LidModeCard: View {
                         }
                     }
                     .frame(height: 24)
-                    Label(policy.requiresAC ? "断开电源时结束" : "允许使用电池", systemImage: "powerplug")
-                        .foregroundStyle(.secondary)
-                        .frame(height: 24)
+                    HStack {
+                        Label(policy.requiresAC ? "断开电源时结束" : "允许使用电池", systemImage: "powerplug")
+                        Spacer()
+                        if let seconds = snapshot.remainingSeconds, seconds > 0 {
+                            Text("\(Date.now.addingTimeInterval(Double(seconds)), format: .dateTime.hour().minute()) 结束")
+                                .monospacedDigit()
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                    .frame(height: 24)
                 } else {
                     Group {
-                        HStack {
-                            Text("运行时长")
-                            Spacer()
-                            Picker("运行时长", selection: Binding(
-                                get: { policy.duration }, set: model.setDuration
-                            )) {
-                                ForEach(SessionDuration.allCases, id: \.self) { duration in
-                                    Text(duration.title).tag(duration)
-                                }
-                            }
-                            .labelsHidden().fixedSize()
-                        }
-                        .frame(height: 24)
+                        DurationPicker(model: model, duration: policy.duration, editing: $editingDuration)
+                            .onDisappear { editingDuration = false }
                         HStack {
                             Text("仅接电时运行")
                             Spacer()
@@ -528,12 +534,5 @@ private struct LidModeCard: View {
                 }
             }
         }
-    }
-}
-
-extension SessionDuration {
-    var title: String {
-        if self == .unlimited { return "不限时" }
-        return rawValue < 60 ? "\(rawValue) 分钟" : "\(rawValue / 60) 小时"
     }
 }

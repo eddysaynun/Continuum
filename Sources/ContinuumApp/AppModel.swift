@@ -95,6 +95,16 @@ final class AppModel: ObservableObject {
     }
 
     func setKeepAwake(_ enabled: Bool) { send(.setKeepAwake(enabled)) }
+
+    var canStartTimed: Bool {
+        canToggleSession && !snapshot.keepAwakeEnabled && snapshot.temporarySession != nil
+    }
+
+    func startTimed(_ duration: SessionDuration) {
+        guard canStartTimed, duration != .unlimited else { return }
+        send(.startTimed(duration))
+    }
+
     func acknowledgeSafety() { send(.acknowledgeSafety) }
     func setThermalLimit(_ value: Double) { send(.setThermalLimit(value)) }
     func setBatteryReserve(_ percent: Int) {
@@ -104,6 +114,7 @@ final class AppModel: ObservableObject {
     func setRestoreAfterReboot(_ enabled: Bool) { send(.setRestoreAfterReboot(enabled)) }
     func setDuration(_ duration: SessionDuration) {
         guard var policy = snapshot.sessionPolicy, !snapshot.keepAwakeEnabled else { return }
+        guard snapshot.temporarySession != nil || SessionDuration.presets.contains(duration) else { return }
         policy.duration = duration
         send(.setSessionPolicy(policy))
     }

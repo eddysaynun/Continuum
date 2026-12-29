@@ -90,6 +90,7 @@ public struct RuntimeSnapshot: Codable, Equatable, Sendable {
     }
     public var stateSaveFailed: Bool?
     public var sessionPolicy: SessionPolicy?
+    public var temporarySession: Bool?
     public var remainingSeconds: Int?
     public var canExtendSession: Bool?
     public var events: [ProtectionEvent]?
@@ -137,6 +138,7 @@ public enum HelperRequest: Codable, Equatable, Sendable {
     case snapshot
     case inspectStatus
     case setKeepAwake(Bool)
+    case startTimed(SessionDuration)
     case acknowledgeSafety
     case setThermalLimit(Double)
     case setBatteryReserve(Int)

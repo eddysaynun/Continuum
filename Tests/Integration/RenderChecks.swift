@@ -6,6 +6,7 @@ extension IntegrationChecks {
     /// Host the real views off screen with an in-memory channel. Never open or install the app.
     @MainActor static func render(to directory: URL) throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        checkNativeMenu()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let channel = TestChannel()
         let suite = "com.edward.continuum.preview.\(UUID().uuidString)"
@@ -46,6 +47,7 @@ extension IntegrationChecks {
                                      fanRPM: 2300, helperConnected: true)
         sample.sessionPolicy = SessionPolicy()
         sample.batteryReserve = 20
+        sample.temporarySession = false
         sample.events = []
         @MainActor func emit() {
             model.refresh()
@@ -53,6 +55,11 @@ extension IntegrationChecks {
         }
         emit()
         try capture("ready", DetailWindow(model: model), size: mainSize)
+        sample.sessionPolicy?.duration = SessionDuration(rawValue: 75)!
+        emit()
+        try capture("custom", DetailWindow(model: model), size: minimum, dark: true)
+        try capture("duration-editor", DurationPicker(model: model, duration: .hour, editing: .constant(true))
+            .frame(width: 296).padding().background(Color(nsColor: .windowBackgroundColor)))
         sample.sessionPolicy?.duration = .hour
         emit()
         try capture("menu", MenuPopover(model: model, showDetails: {}))
@@ -75,6 +82,8 @@ extension IntegrationChecks {
         }
         try capture("overview", DetailWindow(model: model), size: mainSize)
         try capture("active", DetailWindow(model: model), size: minimum, dark: true)
+        sample.temporarySession = true
+        emit()
         try capture("menu-active", MenuPopover(model: model, showDetails: {}), dark: true)
         try capture("trends", DetailWindow(model: model, selection: DetailSelection(page: .trends)), size: mainSize)
         try capture("trends-dark", DetailWindow(model: model, selection: DetailSelection(page: .trends)), size: minimum, dark: true)
@@ -94,6 +103,7 @@ extension IntegrationChecks {
             return event
         }
         sample.keepAwakeEnabled = false
+        sample.temporarySession = false
         sample.remainingSeconds = nil
         sample.canExtendSession = nil
         emit()

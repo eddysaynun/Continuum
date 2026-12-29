@@ -13,14 +13,20 @@ struct PersistedState: Codable {
     var batteryReserve: Int?
     var pendingEnd: SessionEndReason?
     var sessionPolicy: SessionPolicy?
+    var temporaryDuration: SessionDuration?
     var timer: SessionTimer?
     var events: [ProtectionEvent]?
 
-    var policy: SessionPolicy { sessionPolicy ?? SessionPolicy() }
+    var policy: SessionPolicy {
+        var policy = sessionPolicy ?? SessionPolicy()
+        if wasActive, let temporaryDuration { policy.duration = temporaryDuration }
+        return policy
+    }
 
     mutating func endSession() {
         wasActive = false
         timer = nil
+        temporaryDuration = nil
         pendingEnd = nil
     }
 }
@@ -102,6 +108,7 @@ final class ProtectionEngine {
         result.sleepObservation = sleepObservation
         result.stateSaveFailed = saveFailed
         result.sessionPolicy = state.policy
+        result.temporarySession = safety.keepAwakeRequested && state.temporaryDuration != nil
         result.events = state.events
         if let timer = state.timer, safety.keepAwakeRequested {
             let now = io.elapsed
@@ -141,17 +148,12 @@ final class ProtectionEngine {
             _ = try readSleepSetting()
         case .setKeepAwake(true):
             guard !safety.keepAwakeRequested else { return }
-            guard safety.latchedReason == nil, state.sleepRecoveryPending != true else {
-                throw RuntimeError("请先处理保护事件。")
+            try start()
+        case .startTimed(let duration):
+            guard duration != .unlimited, !safety.keepAwakeRequested else {
+                throw RuntimeError("临时运行需要先停止当前任务并指定有效时长。")
             }
-            resample()
-            if state.policy.requiresAC && reading.onACPower != true {
-                throw RuntimeError("请先接入电源，或关闭“仅接电时运行”。")
-            }
-            guard reading.sensors.batteryPercent != nil, reading.sensors.hottestTemperature != nil else {
-                throw RuntimeError("电量或温度暂时不可用。")
-            }
-            try enable(original: readSleepSetting())
+            try start(temporary: duration)
         case .setKeepAwake(false):
             if state.sleepRecoveryPending == true {
                 retryRecovery()
@@ -205,6 +207,20 @@ final class ProtectionEngine {
         case .setFanMode(let mode, let rpm):
             guard mode == .automatic, rpm == nil else { throw RuntimeError("风扇仅支持系统自动控制。") }
         }
+    }
+
+    private func start(temporary: SessionDuration? = nil) throws {
+        guard safety.latchedReason == nil, state.sleepRecoveryPending != true else {
+            throw RuntimeError("请先处理保护事件。")
+        }
+        resample()
+        if state.policy.requiresAC && reading.onACPower != true {
+            throw RuntimeError("请先接入电源，或关闭“仅接电时运行”。")
+        }
+        guard reading.sensors.batteryPercent != nil, reading.sensors.hottestTemperature != nil else {
+            throw RuntimeError("电量或温度暂时不可用。")
+        }
+        try enable(original: readSleepSetting(), temporary: temporary)
     }
 
     private func resample() {
@@ -263,7 +279,7 @@ final class ProtectionEngine {
         return nil
     }
 
-    private func enable(original: Bool, resuming: Bool = false) throws {
+    private func enable(original: Bool, resuming: Bool = false, temporary: SessionDuration? = nil) throws {
         let now = io.elapsed
         guard safety.requestEnable(at: now) == .enableKeepAwake else { return }
         if safety.ingest(reading.sensors, at: now) == .forceSleepEnabled {
@@ -284,6 +300,7 @@ final class ProtectionEngine {
                 $0.bootID = io.bootID
                 $0.originalSleepDisabled = original
                 if !resuming {
+                    $0.temporaryDuration = temporary
                     $0.timer = SessionTimer(duration: $0.policy.duration, now: now)
                 }
             }

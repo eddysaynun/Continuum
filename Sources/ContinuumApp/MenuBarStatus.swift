@@ -33,7 +33,7 @@ extension RuntimeSnapshot {
         if batteryTooLow { return SafetyReason.lowBattery.title(reserve: batteryReserve) }
         if tooHot { return "温度达到保护阈值" }
         if batteryPercent == nil || hottestTemperature == nil { return "等待读取传感器" }
-        if keepAwakeEnabled { return "合盖运行中" }
+        if keepAwakeEnabled { return temporarySession == true ? "临时运行中" : "合盖运行中" }
         if let end = lastSessionEnd, end != .manual {
             return end == .unplugged ? "上次因断电结束" : end.title
         }
