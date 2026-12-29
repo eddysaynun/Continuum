@@ -34,7 +34,7 @@
 
 GitHub Release 的正文取自 `docs/releases/<版本号>.md`，Sparkle 使用其中的纯文本变更说明。若只需修改当前正式版的说明，将修改推送到 `main` 后，在 Release 流水线勾选 `notes_only` 并保持 `sparkle` 开启。流程会验证已有签名、版本和公开 PKG，更新 Release 正文并重新签署清单。标签、构建号和附件保持不变。
 
-只改 README、文档或流水线的单次提交在 GitHub 托管的 Intel Mac 上执行完整 CI，并额外编译和检查 arm64 应用及后台服务。说明同步也使用 Intel Mac。应用代码变更、合并请求和正式安装包构建使用 Apple Silicon。
+只改 README、文档或流水线的单次提交在 GitHub 托管的 Intel Mac 上执行完整 CI，并额外编译和检查 arm64 应用及后台服务。说明同步也使用 Intel Mac。应用代码变更和合并请求使用 `xcode-27` 的 Apple Silicon 环境。测试和打包脚本统一使用 SwiftPM 的 `native` 构建系统，并通过 `--show-bin-path` 查找产物。
 
 正式发布默认使用 `macos-26`。如果构建任务因运行器不足被取消，先确认尚未生成同版本标签或草稿，再通过 `build_host` 选择 `xcode-27` 或 `macos-15` 重新运行。备用环境仍要求同一提交的 CI 通过，并会在打包前重新运行原生测试、界面检查和发布测试。`notes_only` 不受此选项影响。
 

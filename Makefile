@@ -17,13 +17,9 @@ release-dmg: test
 	./scripts/build-dmg.sh --notarize
 
 test:
-	swift build --product ContinuumSelfTest
-	codesign --force --sign - .build/debug/ContinuumSelfTest
-	.build/debug/ContinuumSelfTest
 	./scripts/test-integration.sh
 
 ui-previews:
-	swift build --product ContinuumSelfTest
 	./scripts/test-integration.sh --render build/ui-review
 
 probe:

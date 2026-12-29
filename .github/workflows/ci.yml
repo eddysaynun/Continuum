@@ -22,7 +22,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          label=macos-26
+          label=xcode-27
           # Use Intel only for a single push of documentation or workflow edits.
           # New branches, multi-commit pushes, PRs and unknown diffs stay on arm64.
           if [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && "$BEFORE" == "$(git rev-parse -q --verify HEAD^)" ]] &&
@@ -48,7 +48,7 @@ jobs:
       - name: Check the Apple Silicon binaries on Intel
         if: runner.arch == 'X64'
         run: |
-          swift build -c release --arch arm64
-          bin=$(swift build -c release --arch arm64 --show-bin-path)
+          swift build --build-system native -c release --arch arm64
+          bin=$(swift build --build-system native -c release --arch arm64 --show-bin-path)
           lipo "$bin/Continuum" -verify_arch arm64
           lipo "$bin/ContinuumHelper" -verify_arch arm64

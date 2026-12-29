@@ -4,11 +4,12 @@ set -euo pipefail
 project_dir=${0:A:h:h}
 output_dir=${1:-"$project_dir/build"}
 bundle="$output_dir/Continuum.app"
-bin_dir="$project_dir/.build/release"
 iconset="$output_dir/AppIcon.iconset"
 
 cd "$project_dir"
-swift build -c release
+swift_build=(swift build --build-system native -c release)
+"${swift_build[@]}"
+bin_dir=$("${swift_build[@]}" --show-bin-path)
 if (( $# == 0 )); then
   rm -rf "$bundle" "$iconset"
 else

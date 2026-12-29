@@ -2,7 +2,15 @@
 # Build a disposable test client using the same SwiftPM objects as the core self-check.
 set -euo pipefail
 cd "${0:A:h:h}"
-bin=$(swift build --show-bin-path)
+# The integration harness consumes the native SwiftPM link file list. Swift
+# Build uses a different layout, so select the same backend for both commands.
+swift_build=(swift build --build-system native)
+"${swift_build[@]}" --product ContinuumSelfTest
+bin=$("${swift_build[@]}" --show-bin-path)
+if [[ ${1:-} != --render ]]; then
+  codesign --force --sign - "$bin/ContinuumSelfTest"
+  "$bin/ContinuumSelfTest"
+fi
 mkdir -p build
 work=$(mktemp -d "$PWD/build/checks.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
