@@ -15,6 +15,14 @@ on:
         description: 只构建和验证，不发布
         type: boolean
         default: false
+      build_host:
+        description: 安装包构建环境（GitHub 托管的 Apple Silicon）
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - xcode-27
+          - macos-15
 
 concurrency:
   group: continuum-release
@@ -60,8 +68,11 @@ jobs:
   release:
     needs: ci
     if: needs.ci.result == 'success' && needs.ci.outputs.run_id != ''
-    # Sparkle's signing tool is universal. Only the full release builds an arm64 package.
-    runs-on: ${{ inputs.notes_only && 'macos-26-intel' || 'macos-26' }}
+    # Keep the signing job on known GitHub-hosted labels, including for API dispatches.
+    runs-on: >-
+      ${{ inputs.notes_only && 'macos-26-intel' ||
+          inputs.build_host == 'xcode-27' && 'xcode-27' ||
+          inputs.build_host == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 30
     permissions:
       contents: write
@@ -71,6 +82,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Validate the alternate Apple Silicon environment before packaging
+        if: ${{ !inputs.notes_only && inputs.build_host != 'macos-26' }}
+        run: |
+          set -euo pipefail
+          [[ "$(uname -m)" == arm64 ]]
+          make test
+          make ui-previews
+          python3 -B scripts/test_release.py
       - name: Build and verify the app, helper, PKG and DMG
         if: ${{ !inputs.notes_only }}
         run: make github-dmg
