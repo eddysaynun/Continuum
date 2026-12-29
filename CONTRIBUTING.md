@@ -13,7 +13,7 @@ For manual fan support, a contribution must verify hardware minimum/maximum RPM,
 ## Local checks
 
 - `make test` checks the safety state machine, login items in a temporary directory, service recovery, timers, notification handling, trends and update deferral. An anonymous XPC listener runs the real client transport and helper runtime with simulated hardware. A timer expires while the client is disconnected. The test does not connect to the installed service or invoke an installer.
-- `make ui-previews` renders the native SwiftUI views with fixture readings in offscreen windows. Inspect `build/ui-review/` for light, dark, minimum-size and recovery states. This does not start the installed app or request notification permission.
+- `make ui-previews` renders the native SwiftUI views with fixture readings in offscreen windows. Inspect `build/ui-review/` for light, dark, minimum-size and recovery states. This also exercises the native status menu against a test channel. It does not start the installed app or request notification permission. For a local comparison, `CONTINUUM_PROFILE=1 make ui-previews` repeats the full-hour render five times. Timings include PNG encoding and writing, so compare runs on the same machine.
 - `python3 -B scripts/test_release.py` checks release metadata and publication safeguards without publishing anything.
 
 The isolated checks do not exercise launchd registration, code-signing admission, interactive permissions, hardware writes, or an actual OS sleep transition. Use a dedicated test Mac when verifying those paths.

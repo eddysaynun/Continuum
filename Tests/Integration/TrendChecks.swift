@@ -31,6 +31,7 @@ extension IntegrationChecks {
         sample.fanRPM = -1
         add(6)
         precondition(trend().current == nil && trend(.fan).current == nil)
+        precondition(trend().point(near: sample.sampledAt) == nil, "hover replaced a missing last reading")
         sample.hottestTemperature = 70
         add(9)
         precondition(trend().low == 50 && trend().average == 60 && trend().high == 70)
@@ -50,6 +51,17 @@ extension IntegrationChecks {
         precondition(trend().points.count == 301)
         precondition(trend(range: .hour).points.count == 1_201)
         precondition(trend(range: .hour).points.first?.date == origin.addingTimeInterval(900))
+        let full = trend(range: .hour)
+        for point in full.points {
+            precondition(full.point(near: point.date) == point)
+            precondition(full.point(near: point.date.addingTimeInterval(0.9)) == point)
+        }
+        let header = "timestamp_utc,temperature_c,fan_rpm,battery_percent"
+        let hour = String(decoding: history.csv(in: .hour)!, as: UTF8.self).components(separatedBy: "\r\n")
+        let short = String(decoding: history.csv(in: .quarterHour)!, as: UTF8.self).components(separatedBy: "\r\n")
+        precondition(hour.count == 1203 && short.count == 303 && hour.first == header && short.first == header)
+        precondition(hour.last == "" && Array(hour.suffix(302)) == Array(short.dropFirst()))
+        precondition(short[1].hasSuffix("Z,70.0,,99.0"))
         add(9000)
         precondition(trend(range: .hour).points.count == 1)
         sample.hottestTemperature = .nan
@@ -57,6 +69,21 @@ extension IntegrationChecks {
         add(9003)
         precondition(trend().current == nil && trend(.battery).current == nil)
         precondition(history.trend(for: .fan, range: .hour) == nil)
+        let missing = String(decoding: history.csv(in: .hour)!, as: UTF8.self)
+        precondition(missing.hasSuffix("Z,,,\r\n") && !missing.contains("nan"))
+        history.clear()
+        history.append(sample)
+        precondition(history.isEmpty && history.csv(in: .hour) == nil)
+        history.clear()
+        sample.hottestTemperature = 46.75
+        sample.fanRPM = 0
+        sample.batteryPercent = 42
+        sample.fanControlReason = "private text"
+        sample.sampledAt = Date(timeIntervalSince1970: 0.125)
+        history.append(sample)
+        let csv = String(decoding: history.csv(in: .hour)!, as: UTF8.self)
+        precondition(csv == header + "\r\n1970-01-01T00:00:00.125Z,46.75,0,42.0\r\n")
+        precondition(trend().points.count == 1)
 
         let suite = "com.edward.continuum.trends.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -84,11 +111,17 @@ extension IntegrationChecks {
         _ = engine.perform(.setKeepAwake(true))
         reply()
         let active = MenuBarStatus(snapshot: model.snapshot, display: .remaining)
+        let beforeClear = channel.requests.count
+        let events = model.snapshot.events
+        model.clearTrends()
+        precondition(model.history.isEmpty && model.snapshot.keepAwakeEnabled)
+        precondition(channel.requests.count == beforeClear && model.snapshot.events == events)
         precondition(active.title == "60分" && active.toolTip.contains("1 小时"))
         device.elapsed += 3_595
         engine.tick()
         reply()
         precondition(MenuBarStatus(snapshot: model.snapshot, display: .remaining).title == "5秒")
+        precondition(model.history.trend(for: .battery, range: .hour)?.points.count == 1)
         device.battery = 10
         engine.tick()
         reply()

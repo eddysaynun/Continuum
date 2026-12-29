@@ -38,9 +38,17 @@ struct Trend {
 
     func point(near date: Date?) -> TrendPoint? {
         guard let date else { return nil }
-        let next = points.firstIndex { $0.date >= date } ?? points.endIndex
+        // Pointer events are more frequent than samples. Search only the two
+        // bracketing measurements, even with a full hour of data.
+        var next = points.startIndex
+        var end = points.endIndex
+        while next < end {
+            let mid = next + (end - next) / 2
+            if points[mid].date < date { next = mid + 1 } else { end = mid }
+        }
         let neighbors = points[max(0, next - 1)..<min(points.endIndex, next + 1)]
-        let spansGap = neighbors.first?.segment != neighbors.last?.segment
+        let spansGap = neighbors.first?.segment != neighbors.last?.segment ||
+            (next == points.endIndex && current == nil)
         guard let nearest = neighbors.min(by: {
             abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
         }), abs(nearest.date.timeIntervalSince(date)) <= (spansGap ? 1.5 : 4) else { return nil }
@@ -68,12 +76,23 @@ struct HardwareHistory {
 
     private var samples: [Sample] = []
     private var interrupted = true
+    private var lastCleared: Date?
     private static let maximumCount = TrendRange.hour.rawValue / 3 + 1
+
+    var isEmpty: Bool { samples.isEmpty }
 
     mutating func interrupt() { interrupted = true }
 
+    mutating func clear() {
+        // Ignore a settings reply returning the same sample that was just cleared.
+        if let last = samples.last { lastCleared = last.date }
+        samples.removeAll()
+        interrupt()
+    }
+
     mutating func append(_ snapshot: RuntimeSnapshot) {
-        guard snapshot.helperConnected, let date = snapshot.sampledAt else { return }
+        guard snapshot.helperConnected, let date = snapshot.sampledAt, date != lastCleared else { return }
+        lastCleared = nil
         // Polls, acknowledgments and preference changes can return the same cached sample.
         if let previous = samples.last {
             let interval = date.timeIntervalSince(previous.date)
@@ -93,26 +112,56 @@ struct HardwareHistory {
         if excess > 0 { samples.removeFirst(excess) }
     }
 
-    func trend(for metric: HardwareMetric, range: TrendRange) -> Trend? {
-        guard let latest = samples.last else { return nil }
+    private func readings(in range: TrendRange) -> ArraySlice<Sample> {
+        guard let latest = samples.last else { return [] }
         let cutoff = latest.date.addingTimeInterval(-Double(range.rawValue))
+        return samples.drop { $0.date < cutoff }
+    }
+
+    /// Only timestamps and finite numeric readings. Preserve missing channels as empty cells.
+    func csv(in range: TrendRange) -> Data? {
+        let readings = readings(in: range)
+        guard !readings.isEmpty else { return nil }
+        let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        var output = "timestamp_utc,temperature_c,fan_rpm,battery_percent\r\n"
+        for reading in readings {
+            let fields = [
+                reading.date.formatted(format),
+                reading.temperature.map { String($0) } ?? "",
+                reading.fan.map { String(format: "%.0f", $0) } ?? "",
+                reading.battery.map { String($0) } ?? ""
+            ]
+            output += fields.joined(separator: ",") + "\r\n"
+        }
+        return Data(output.utf8)
+    }
+
+    func trend(for metric: HardwareMetric, range: TrendRange) -> Trend? {
+        let readings = readings(in: range)
+        guard let latest = readings.last else { return nil }
         var segment = 0
         var needsBreak = true
         var points = [TrendPoint]()
-        for sample in samples where sample.date >= cutoff {
+        points.reserveCapacity(readings.count)
+        var low = Double.infinity
+        var high = -Double.infinity
+        var total = 0.0
+        for sample in readings {
             guard let value = sample.value(for: metric) else {
                 needsBreak = true
                 continue
             }
             if sample.startsSegment || needsBreak { segment += 1 }
             needsBreak = false
+            low = min(low, value)
+            high = max(high, value)
+            total += value
             points.append(TrendPoint(date: sample.date, value: value, segment: segment))
         }
         guard let first = points.first else { return nil }
-        let values = points.map(\.value)
         // Use the available history while the first few minutes are still accumulating.
         let start = min(first.date, latest.date.addingTimeInterval(-60))
         return Trend(points: points, dates: start...latest.date, current: latest.value(for: metric),
-                     low: values.min()!, high: values.max()!, average: values.reduce(0, +) / Double(points.count))
+                     low: low, high: high, average: total / Double(points.count))
     }
 }

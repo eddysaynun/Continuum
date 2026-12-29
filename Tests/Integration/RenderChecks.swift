@@ -71,7 +71,7 @@ extension IntegrationChecks {
         sample.remainingSeconds = 2_124
         sample.canExtendSession = true
         sample.sessionPolicy?.requiresAC = true
-        for index in 0...300 {
+        for index in -900...300 {
             let t = Double(index)
             sample.sampledAt = base.addingTimeInterval(t * 3)
             sample.hottestTemperature = (96...115).contains(index) ? nil :
@@ -87,6 +87,13 @@ extension IntegrationChecks {
         try capture("menu-active", MenuPopover(model: model, showDetails: {}), dark: true)
         try capture("trends", DetailWindow(model: model, selection: DetailSelection(page: .trends)), size: mainSize)
         try capture("trends-dark", DetailWindow(model: model, selection: DetailSelection(page: .trends)), size: minimum, dark: true)
+        let wholeHour = DetailSelection(page: .trends, range: .hour)
+        let repeats = ProcessInfo.processInfo.environment["CONTINUUM_PROFILE"] == "1" ? 5 : 1
+        for _ in 0..<repeats {
+            let start = ContinuousClock.now
+            try capture("hour", DetailWindow(model: model, selection: wholeHour), size: mainSize)
+            print("Hour chart render", ContinuousClock.now - start)
+        }
         for metric in [HardwareMetric.fan, .battery] {
             var selection = DetailSelection(range: .hour)
             selection.showTrend(metric)

@@ -1,6 +1,7 @@
 import Charts
 import ContinuumCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HardwareTrends: View {
     @ObservedObject var model: AppModel
@@ -25,6 +26,7 @@ struct HardwareTrends: View {
                 }
                 .pickerStyle(.menu)
                 .fixedSize()
+                TrendDataControls(model: model, range: range)
             }
             .labelsHidden()
 
@@ -45,6 +47,54 @@ struct HardwareTrends: View {
         case .battery: return Double(model.snapshot.batteryLimit)
         case .fan: return nil
         }
+    }
+}
+
+private struct TrendFile: Transferable {
+    let data: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .commaSeparatedText) { $0.data }
+    }
+}
+
+private struct TrendDataControls: View {
+    @ObservedObject var model: AppModel
+    let range: TrendRange
+    @State private var file: TrendFile?
+    @State private var exporting = false
+    @State private var exportFailed = false
+    @State private var confirmingClear = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button("导出 CSV…") {
+                // Freeze the selected interval before presenting the system save panel.
+                guard let data = model.history.csv(in: range) else { return }
+                file = TrendFile(data: data)
+                exporting = true
+            }
+            .help("导出此时段的温度、风扇转速和电量")
+            .fileExporter(isPresented: $exporting, item: file, contentTypes: [.commaSeparatedText],
+                          defaultFilename: "Continuum-\(range.rawValue / 60)min") { result in
+                file = nil
+                if case .failure = result { exportFailed = true }
+            } onCancellation: {
+                file = nil
+            }
+            .alert("未能导出趋势，请检查保存位置后重试。", isPresented: $exportFailed) {
+                Button("好", role: .cancel) {}
+            }
+            Button("清空趋势…", systemImage: "trash") { confirmingClear = true }
+                .labelStyle(.iconOnly)
+                .help("清空所有趋势")
+                .confirmationDialog("清空本次打开应用以来的所有趋势？", isPresented: $confirmingClear,
+                                    titleVisibility: .visible) {
+                    Button("清空趋势", role: .destructive, action: model.clearTrends)
+                    Button("取消", role: .cancel) {}
+                }
+        }
+        .disabled(model.history.isEmpty || exporting)
     }
 }
 
@@ -142,18 +192,16 @@ private struct TrendChart: View {
     private func chart(selection: TrendPoint?) -> some View {
         let baseline = yDomain.lowerBound
         return Chart {
-            ForEach(trend.points) { point in
-                AreaMark(x: .value("时间", point.date),
-                         yStart: .value("基线", baseline), yEnd: .value(metric.rawValue, point.value),
-                         series: .value("区段", point.segment))
-                    .foregroundStyle(LinearGradient(colors: [color.opacity(0.20), color.opacity(0.01)],
-                                                     startPoint: .top, endPoint: .bottom))
-                    .accessibilityHidden(true)
-                LineMark(x: .value("时间", point.date), y: .value(metric.rawValue, point.value),
-                         series: .value("区段", point.segment))
-                    .foregroundStyle(color)
-                    .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-            }
+            AreaPlot(trend.points, x: .value("时间", \.date),
+                     yStart: .value("基线", baseline), yEnd: .value(metric.rawValue, \.value),
+                     series: .value("区段", \.segment))
+                .foregroundStyle(LinearGradient(colors: [color.opacity(0.20), color.opacity(0.01)],
+                                                 startPoint: .top, endPoint: .bottom))
+                .accessibilityHidden(true)
+            LinePlot(trend.points, x: .value("时间", \.date), y: .value(metric.rawValue, \.value),
+                     series: .value("区段", \.segment))
+                .foregroundStyle(color)
+                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
             if let threshold {
                 RuleMark(y: .value("保护阈值", threshold))
                     .foregroundStyle(.orange)

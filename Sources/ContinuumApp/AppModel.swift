@@ -168,6 +168,12 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func clearTrends() {
+        guard !history.isEmpty else { return }
+        objectWillChange.send()
+        history.clear()
+    }
+
     func clearEvents() { send(.clearEvents) }
 
     func clearError() { errorMessage = nil }
