@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
---><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Continuum</title><sparkle:bundleIdentifier>com.edward.continuum</sparkle:bundleIdentifier><item><title>Continuum 0.3.4</title><sparkle:version>14</sparkle:version><sparkle:shortVersionString>0.3.4</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><description sparkle:format="plain-text">安装包没有 Developer ID 签名，未经 Apple 公证。请保持屏幕打开，关闭合盖模式，确认来源可信后再授权安装。
-No Developer ID signature or Apple notarization. Keep the lid open and turn off Keep Awake. Authorize installation only if you trust the source.
-
-本次更新
-
-0.3.3（构建 12）和 0.3.4 测试版（构建 13）可通过“检查更新…”升级到 0.3.4（构建 14）。开启“自动更新”后，Sparkle 会在后台检查并下载更新。应用和后台服务一起升级，无需卸载。
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Continuum</title><sparkle:bundleIdentifier>com.edward.continuum</sparkle:bundleIdentifier><item><title>Continuum 0.3.4</title><sparkle:version>14</sparkle:version><sparkle:shortVersionString>0.3.4</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><description sparkle:format="plain-text">本次更新
 
 - 合盖运行可自定 1–480 分钟，支持临时任务、延长 30 分钟、仅接电运行和到期前 5 分钟提醒。
 - 可设置 20%–80% 的预留电量。退出时可选择停止任务或保留后台运行，休眠恢复失败时服务会自动重试。
@@ -14,12 +9,10 @@ No Developer ID signature or Apple notarization. Keep the lid open and turn off 
 
 What changed
 
-On 0.3.3 (build 12) or the 0.3.4 test build (13), choose 检查更新… to upgrade to 0.3.4 (build 14). Enable 自动更新 for background checks and downloads. The installer updates the app and helper together and preserves your settings.
-
 - Set a 1–480 minute timer, start a quick session, add 30 minutes, require external power or opt in to a five-minute reminder.
 - Set a 20%–80% battery reserve. When quitting, stop the session or leave it running. The helper retries failed sleep recovery.
 - Explore temperature, fan speed and battery trends, export CSV files and review the last 20 events on this Mac. Notifications are off by default.
 - Show temperature or time remaining in the menu bar. This version adds diagnostics, reduces idle polling and supports English and Simplified Chinese.</description><enclosure url="https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.pkg" length="1857559" type="application/octet-stream" sparkle:installationType="package" sparkle:edSignature="XymNA+N5VgBAMM9jam7DVxmWZYgSgWwy/pRJ6ISyMexDiNAxGoyyopBNFnEeFL7hxJen+aSaiMpHXob9oo33Aw=="></enclosure></item></channel></rss><!-- sparkle-signatures:
-edSignature: pLnaqWHJdLikli4OC5MbgvFv+kwrCSj6DUAP0EH4PJCw1IKw9spVKmR4DuBU6jMf2yRgt70I9mhI2ePyfWphCA==
-length: 2945
+edSignature: gIfFoC4ynoo8ef3I7xWqBSGOmljGHYl66IYQqmPMfd7TkLYh2+vrPxRdXAdGocV1rlzlTgpiOI3JeP54A6KtAg==
+length: 2168
 -->
