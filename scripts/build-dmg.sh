@@ -5,6 +5,7 @@ cd "${0:A:h:h}"
 
 [[ $(uname -m) == arm64 ]] || { echo "Build on Apple Silicon without Rosetta." >&2; exit 1; }
 installer_args=()
+output="$PWD/build"
 case "${1:-}" in
   --notarize)
     : "${APP_SIGN_IDENTITY:?Set the Developer ID Application identity}"
@@ -15,14 +16,19 @@ case "${1:-}" in
     installer_args=(--sign "$INSTALLER_SIGN_IDENTITY" --timestamp)
     suffix=""
     ;;
+  --github)
+    unset APP_SIGN_IDENTITY
+    output="$PWD/build/github"
+    suffix=""
+    ;;
   "")
     unset APP_SIGN_IDENTITY
     suffix="-local"
     ;;
-  *) echo "Usage: $0 [--notarize]" >&2; exit 1 ;;
+  *) echo "Usage: $0 [--github | --notarize]" >&2; exit 1 ;;
 esac
 
-mkdir -p build
+mkdir -p "$output"
 work=$(mktemp -d "$PWD/build/dmg.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 root="$work/root"
@@ -77,19 +83,29 @@ notarize() {
   xcrun stapler staple "$1"
   xcrun stapler validate "$1"
 }
-if [[ -z $suffix ]]; then
+if [[ ${1:-} == --notarize ]]; then
   pkgutil --check-signature "$pkg"
   notarize "$pkg"
   spctl --assess --type install --verbose "$pkg"
 fi
 hdiutil create -quiet -volname "Continuum $version" -srcfolder "$work/image" -fs HFS+ -format UDZO "$dmg"
-if [[ -z $suffix ]]; then
+if [[ ${1:-} == --notarize ]]; then
   codesign --sign "$APP_SIGN_IDENTITY" --timestamp "$dmg"
   notarize "$dmg"
   spctl --assess --type open --context context:primary-signature --verbose "$dmg"
 fi
 hdiutil verify -quiet "$dmg"
-mv "$pkg" "$dmg" build/
-cd build
+if [[ ${1:-} == --github ]]; then
+  mkdir "$work/mount"
+  hdiutil attach -quiet -readonly -nobrowse -mountpoint "$work/mount" "$dmg"
+  {
+    cmp "$pkg" "$work/mount/$name.pkg"
+    installer -showChoicesXML -pkg "$work/mount/$name.pkg" -target / >/dev/null
+  } always {
+    hdiutil detach -quiet "$work/mount"
+  }
+fi
+mv "$pkg" "$dmg" "$output/"
+cd "$output"
 shasum -a 256 "$name.dmg" > "$name.dmg.sha256"
 echo "Built $PWD/$name.dmg"

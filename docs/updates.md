@@ -24,7 +24,16 @@
 
 在首次正式发布前，请将私钥安全备份到仓库外的加密存储。PKG 更新无法靠更换 Apple 证书找回丢失的更新密钥。不要提交密钥或在日志中打印。Sparkle 签名与 Apple 签名、公证相互独立。
 
-## 正式发布检查
+## GitHub Release 流水线
+
+未公证版仅提供手动下载，不会改写 Sparkle 更新清单或使用正式签名密钥。
+
+1. 在 `packaging/Info.plist` 递增版本号和构建号，写好 `docs/releases/<版本号>.md` 的中英文变更说明，更新两份 README 的版本和下载链接，提交到 `main`。
+2. 打开 [Actions → Release](https://github.com/eddysaynun/Continuum/actions/workflows/release.yml)，选择 `main`，点击 **Run workflow**。勾选 `dry_run` 只构建、验证并预览发布说明。普通推送只运行 CI。
+3. 流水线执行 `make github-dmg`，运行安全自检、构建应用和服务、核对签名与内容、挂载映像比对 PKG、测试 Sparkle，生成 SHA-256 和含安装风险提示的发布说明。可用相同命令在本地预演，输出位于 `build/github/`。
+4. 发布步骤核对主分支、标签和草稿，上传 DMG 和校验文件，核对草稿的提交、正文及附件摘要，然后公开发布并回下载逐字节比对。不会覆盖同名草稿或标签。失败时先查看 GitHub 上的状态，若已发布应先核对公开下载，避免重复发版。
+
+## 公证版与 Sparkle 发布检查
 
 1. 核对提交与版本，递增 `CFBundleVersion`。按 [README](../README.zh-CN.md#macos-安装包) 配置 Developer ID 和公证凭据，执行 `make release-dmg`。保留生成的公证 PKG、DMG 和 DMG 校验文件。
 2. 在独立测试机验证浏览器首次下载、全新安装、上一版授权升级、取消授权、失败恢复和应用重启。确认保护服务已连接，温度阈值、重启策略、安全事件及登录项均保留。

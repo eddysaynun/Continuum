@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run a disposable Sparkle client against a signed, loopback-only package feed."""
 
+import argparse
 import http.server
 import plistlib
 import shutil
@@ -33,11 +34,12 @@ class FeedServer(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def test(work, server):
+def test(work, server, github):
     url = f"http://127.0.0.1:{server.server_port}"
     base = plistlib.loads((ROOT / "packaging/Info.plist").read_bytes())
     version = base["CFBundleShortVersionString"]
-    package = ROOT / "build" / f"Continuum-{version}-arm64-local.pkg"
+    name = f"Continuum-{version}-arm64"
+    package = ROOT / "build" / (f"github/{name}.pkg" if github else f"{name}-local.pkg")
     server.package = package.read_bytes()
     subprocess.run(["pkgutil", "--expand-full", package, work / "expanded"], check=True)
     payload = work / "expanded/ContinuumCore.pkg/Payload"
@@ -180,12 +182,15 @@ def test(work, server):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--github", action="store_true")
+    args = parser.parse_args()
     with (
         tempfile.TemporaryDirectory() as directory,
         http.server.HTTPServer(("127.0.0.1", 0), FeedServer) as server,
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            test(Path(directory), server)
+            test(Path(directory), server, args.github)
         finally:
             server.shutdown()
