@@ -109,7 +109,7 @@ struct MenuPopover: View {
     }
 
     private var canEnableKeepAwake: Bool {
-        model.snapshot.helperConnected && model.snapshot.safetyReason == nil
+        model.canConfigure && model.snapshot.safetyReason == nil
     }
 
     private var temperatureText: String {
@@ -279,6 +279,7 @@ private struct ThermalSlider: View {
             Slider(value: $pendingLimit, in: 75...90, step: 1) { editing in
                 if !editing { model.setThermalLimit(pendingLimit) }
             }
+            .disabled(!model.canConfigure)
             .accessibilityLabel("温度保护阈值")
             .accessibilityValue("\(Int(pendingLimit)) 摄氏度")
             if showsValue {
@@ -384,7 +385,7 @@ private struct LidModeCard: View {
                     )
                 )
                 .labelsHidden()
-                .disabled(!model.snapshot.helperConnected || model.snapshot.safetyReason != nil)
+                .disabled(!model.canConfigure || model.snapshot.safetyReason != nil)
                 .accessibilityLabel("盒盖模式")
             }
             HStack(spacing: 8) {
@@ -461,7 +462,7 @@ private struct StartupOptions: View {
             get: { model.snapshot.restoreAfterReboot },
             set: model.setRestoreAfterReboot
         ))
-        .disabled(!model.snapshot.helperConnected)
+        .disabled(!model.canConfigure)
     }
 }
 
@@ -480,8 +481,9 @@ private struct UpdateOptions: View {
             set: updates.setAutomaticUpdates
         ))
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
-            Link("版本记录（当前 \(version)）", destination: releases)
+            Link("版本记录（\(version) · \(build)）", destination: releases)
         }
     }
 }
@@ -509,6 +511,16 @@ private struct StatusBanners: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
+        if model.connectionFailed {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                Text("无法读取保护状态").font(.callout)
+                Spacer()
+                Button("重连") { model.refresh() }
+            }
+            .padding(11)
+            .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
+        }
         if let reason = model.snapshot.safetyReason {
             HStack(spacing: 10) {
                 Image(systemName: "shield.lefthalf.filled")
@@ -517,7 +529,7 @@ private struct StatusBanners: View {
                     Text(safetyReason(reason)).font(.caption)
                 }
                 Spacer()
-                Button("确认") { model.acknowledgeSafety() }
+                Button("确认") { model.acknowledgeSafety() }.disabled(!model.canConfigure)
             }
             .padding(11)
             .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))

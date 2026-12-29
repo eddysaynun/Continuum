@@ -4,28 +4,48 @@ import Foundation
 
 @MainActor
 final class AppModel: ObservableObject {
-    static let shared = AppModel()
+    static let shared = AppModel { XPCChannel() }
 
-    @Published var snapshot = RuntimeSnapshot()
-    @Published var errorMessage: String?
-    @Published var launchAtLogin = LoginItemManager.isEnabled
+    @Published private(set) var snapshot = RuntimeSnapshot()
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var launchAtLogin = LoginItemManager.current.isEnabled
+    @Published private(set) var commandPending = false
+    @Published private(set) var connectionFailed = false
 
     lazy var updates = UpdateController { [weak self] in
         self?.snapshot.keepAwakeEnabled ?? true
     }
 
-    private var connection: NSXPCConnection?
-    private var timer: Timer?
+    private let makeChannel: () -> HelperChannel
+    private var connection: HelperChannel?
+    private var sequence: UInt64 = 0
+    private var requestedAt: ContinuousClock.Instant?
 
-    init() {
-        connect()
+    init(monitor: Bool = true, makeChannel: @escaping () -> HelperChannel) {
+        self.makeChannel = makeChannel
+        guard monitor else { return }
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] timer in
+            Task { @MainActor in
+                guard let self else { timer.invalidate(); return }
+                self.refresh()
+            }
         }
+        timer.tolerance = 0.4
+        RunLoop.main.add(timer, forMode: .common)
     }
 
-    func refresh() { send(.snapshot) }
+    var canConfigure: Bool { snapshot.helperConnected && !commandPending }
+
+    func refresh(at now: ContinuousClock.Instant = .now) {
+        if let requestedAt {
+            // A hung helper must not leave old sensor values on screen indefinitely.
+            guard now - requestedAt >= .seconds(8) else { return }
+            disconnect()
+        }
+        send(.snapshot, at: now)
+    }
+
     func setKeepAwake(_ enabled: Bool) { send(.setKeepAwake(enabled)) }
     func acknowledgeSafety() { send(.acknowledgeSafety) }
     func setThermalLimit(_ value: Double) { send(.setThermalLimit(value)) }
@@ -33,56 +53,61 @@ final class AppModel: ObservableObject {
 
     func setLaunchAtLogin(_ enabled: Bool) {
         do {
-            try LoginItemManager.setEnabled(enabled)
+            try LoginItemManager.current.setEnabled(enabled)
             launchAtLogin = enabled
             errorMessage = nil
         } catch {
-            launchAtLogin = LoginItemManager.isEnabled
+            launchAtLogin = LoginItemManager.current.isEnabled
             errorMessage = error.localizedDescription
         }
     }
 
     func clearError() { errorMessage = nil }
 
-    private func connect() {
-        connection?.invalidate()
-        let connection = NSXPCConnection(machServiceName: "com.edward.continuum.helper", options: .privileged)
-        connection.remoteObjectInterface = NSXPCInterface(with: ContinuumHelperProtocol.self)
-        connection.interruptionHandler = { [weak self] in Task { @MainActor in self?.markDisconnected() } }
-        connection.invalidationHandler = { [weak self] in Task { @MainActor in self?.markDisconnected() } }
-        connection.activate()
-        self.connection = connection
-    }
-
-    private func send(_ request: HelperRequest) {
-        if connection == nil { connect() }
-        guard let data = try? JSONEncoder().encode(request),
-              let proxy = connection?.remoteObjectProxyWithErrorHandler({ [weak self] error in
-                  Task { @MainActor in
-                      self?.errorMessage = "保护服务不可用。请重新安装 Continuum 后再试。"
-                      self?.markDisconnected()
-                  }
-              }) as? ContinuumHelperProtocol else {
-            errorMessage = "保护服务未安装，请重新安装 Continuum。"
-            markDisconnected()
-            return
+    private func send(_ request: HelperRequest, at now: ContinuousClock.Instant = .now) {
+        guard request == .snapshot || canConfigure else { return }
+        if connection == nil {
+            let channel = makeChannel()
+            channel.disconnected = { [weak self, weak channel] in
+                guard let self, let channel, self.connection === channel else { return }
+                self.disconnect()
+            }
+            connection = channel
         }
-
-        proxy.perform(data) { [weak self] responseData in
-            guard let response = try? JSONDecoder().decode(HelperResponse.self, from: responseData) else {
-                Task { @MainActor in self?.errorMessage = "保护服务返回了无效响应。" }
+        // A command can supersede an outstanding poll. Never replay a command after a timeout.
+        sequence &+= 1
+        let id = sequence
+        requestedAt = now
+        if request != .snapshot { commandPending = true }
+        connection?.send(request) { [weak self] response in
+            guard let self, self.sequence == id, self.requestedAt != nil else { return }
+            guard let response, response.snapshot.helperConnected else {
+                self.disconnect()
                 return
             }
-            Task { @MainActor in
-                self?.snapshot = response.snapshot
-                self?.updates.resumeIfSafe()
-                self?.errorMessage = response.error
-            }
+            self.requestedAt = nil
+            if self.commandPending { self.commandPending = false }
+            if self.connectionFailed { self.connectionFailed = false }
+            if self.snapshot != response.snapshot { self.snapshot = response.snapshot }
+            if request != .snapshot || response.error != nil { self.errorMessage = response.error }
+            self.updates.resumeIfSafe()
         }
     }
 
-    private func markDisconnected() {
+    private func disconnect() {
+        sequence &+= 1
+        requestedAt = nil
+        connection?.invalidate()
         connection = nil
-        snapshot.helperConnected = false
+        if commandPending {
+            commandPending = false
+            errorMessage = "未收到操作结果，请在重新连接后检查状态。"
+        }
+        if !connectionFailed { connectionFailed = true }
+        guard snapshot.helperConnected else { return }
+        // Retain the last known active state for the update interlock, never stale measurements.
+        snapshot = RuntimeSnapshot(keepAwakeEnabled: snapshot.keepAwakeEnabled,
+                                   thermalLimit: snapshot.thermalLimit,
+                                   restoreAfterReboot: snapshot.restoreAfterReboot)
     }
 }

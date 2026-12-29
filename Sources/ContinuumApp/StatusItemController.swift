@@ -9,6 +9,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var isOpeningPopover = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if LoginItemManager.isLoginLaunch,
+           let id = Bundle.main.bundleIdentifier,
+           NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: {
+               $0.processIdentifier != getpid() && $0.bundleURL == Bundle.main.bundleURL && !$0.isTerminated
+           }) {
+            NSApp.terminate(nil)
+            return
+        }
         configureStatusItem()
         if LoginItemManager.isLoginLaunch {
             NSApp.setActivationPolicy(.accessory)

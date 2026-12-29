@@ -20,6 +20,7 @@ test:
 	swift build --product ContinuumSelfTest
 	codesign --force --sign - .build/debug/ContinuumSelfTest
 	.build/debug/ContinuumSelfTest
+	./scripts/test-integration.sh
 
 probe:
 	swift run ContinuumHelper --probe-sensors >/dev/null
