@@ -16,7 +16,7 @@ Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在合盖
 
 适用于搭载 Apple Silicon 的 MacBook，需 macOS 15 或更高版本。
 
-[下载 Continuum 0.3.4（Apple Silicon）](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg) · [SHA-256 文件](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg.sha256) · [发布说明](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.4)
+[下载 Continuum 0.3.5（Apple Silicon）](https://github.com/eddysaynun/Continuum/releases/download/v0.3.5/Continuum-0.3.5-arm64.dmg) · [SHA-256 文件](https://github.com/eddysaynun/Continuum/releases/download/v0.3.5/Continuum-0.3.5-arm64.dmg.sha256) · [发布说明](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.5)
 
 ## 核心特性
 

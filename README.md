@@ -16,7 +16,7 @@ Continuum is an open-source native macOS menu bar application for keeping a MacB
 
 For Apple Silicon MacBooks running macOS 15 or later.
 
-[Download Continuum 0.3.4 for Apple Silicon](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg) · [SHA-256 file](https://github.com/eddysaynun/Continuum/releases/download/v0.3.4/Continuum-0.3.4-arm64.dmg.sha256) · [Release notes](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.4)
+[Download Continuum 0.3.5 for Apple Silicon](https://github.com/eddysaynun/Continuum/releases/download/v0.3.5/Continuum-0.3.5-arm64.dmg) · [SHA-256 file](https://github.com/eddysaynun/Continuum/releases/download/v0.3.5/Continuum-0.3.5-arm64.dmg.sha256) · [Release notes](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.5)
 
 ## Highlights
 
