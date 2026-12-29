@@ -15,7 +15,7 @@ struct NotificationOptions: View {
             ))
         }
         if let problem = notices.problem {
-            Text(problem).font(.callout).foregroundStyle(.orange)
+            Text(problem).font(.callout).foregroundStyle(Ink.caution)
         }
     }
 }
@@ -27,34 +27,47 @@ struct EventHistory: View {
     var body: some View {
         if let events = model.snapshot.events {
             if events.isEmpty {
-                ContentUnavailableView("暂无运行记录", systemImage: "clock")
-                    .frame(minHeight: 200)
+                ContentUnavailableView {
+                    Label("暂无运行记录", systemImage: "clock.arrow.circlepath").foregroundStyle(.primary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 200)
             } else {
-                Panel {
-                    HStack {
-                        Label("本机运行记录", systemImage: "clock.arrow.circlepath")
-                            .fontWeight(.medium)
-                        Spacer()
-                        Button("清空…") { confirmingClear = true }
-                            .disabled(!model.canConfigure || model.snapshot.safetyReason != nil ||
-                                      model.snapshot.sleepRecoveryPending == true)
-                            .onChange(of: model.snapshot.controlRevision) { _, _ in confirmingClear = false }
-                            .confirmationDialog("清空这台 Mac 的所有运行记录？", isPresented: $confirmingClear, titleVisibility: .visible) {
-                                Button("清空记录", role: .destructive, action: model.clearEvents)
-                                Button("取消", role: .cancel) {}
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
+                        if index == 0 || !Calendar.current.isDate(event.date, inSameDayAs: events[index - 1].date) {
+                            HStack {
+                                Text(event.date, format: .dateTime.year().month(.wide).day().weekday(.wide))
+                                    .font(.headline)
+                                    .accessibilityAddTraits(.isHeader)
+                                Spacer()
+                                if index == 0 { clearButton }
                             }
-                    }
-                    ForEach(events) { event in
-                        Divider()
+                            .padding(.top, index == 0 ? 0 : 16)
+                            .padding(.bottom, 6)
+                        } else {
+                            Divider().padding(.leading, 42)
+                        }
                         EventRow(event: event)
+                            .padding(.vertical, 11)
                     }
                 }
             }
         } else {
             ContentUnavailableView(localized(model.snapshot.helperConnected ? "请更新保护服务以查看记录" : "无法读取运行记录"),
                                    systemImage: "clock.badge.exclamationmark")
-                .frame(minHeight: 200)
+                .frame(maxWidth: .infinity, minHeight: 200)
         }
+    }
+
+    private var clearButton: some View {
+        Button("清空…") { confirmingClear = true }
+            .disabled(!model.canConfigure || model.snapshot.safetyReason != nil ||
+                      model.snapshot.sleepRecoveryPending == true)
+            .onChange(of: model.snapshot.controlRevision) { _, _ in confirmingClear = false }
+            .confirmationDialog("清空这台 Mac 的所有运行记录？", isPresented: $confirmingClear, titleVisibility: .visible) {
+                Button("清空记录", role: .destructive, action: model.clearEvents)
+                Button("取消", role: .cancel) {}
+            }
     }
 }
 
@@ -62,22 +75,34 @@ private struct EventRow: View {
     let event: ProtectionEvent
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
+                .frame(width: 30, height: 30)
                 .background(tint.opacity(0.10), in: Circle())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).fontWeight(.medium)
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(title).fontWeight(.medium)
+                    Spacer(minLength: 0)
+                    Text(event.date, format: .dateTime.hour().minute().second())
+                        .monospacedDigit()
+                        .fixedSize()
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text(detail).fixedSize()
+                        Spacer(minLength: 12)
+                        Text(measurements).monospacedDigit().fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(detail)
+                        if !measurements.isEmpty { Text(measurements).monospacedDigit() }
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(Ink.detail)
             }
-            Spacer()
-            Text(measurements)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-            Text(event.date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute().second())
-                .monospacedDigit()
-                .frame(minWidth: 136, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
     }
@@ -127,9 +152,9 @@ private struct EventRow: View {
 
     private var tint: Color {
         switch event.kind {
-        case .started: return .accentColor
-        case .ended: return .secondary
-        case .protection: return event.recoveredAt == nil ? .red : .orange
+        case .started: return Ink.temperature
+        case .ended: return Ink.detail
+        case .protection: return event.recoveredAt == nil ? Ink.danger : Ink.caution
         }
     }
 }

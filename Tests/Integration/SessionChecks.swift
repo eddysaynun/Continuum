@@ -30,14 +30,19 @@ extension IntegrationChecks {
         device.elapsed = 0.125
         let start = engine.perform(.setKeepAwake(true)).snapshot
         precondition(start.remainingSeconds == 900 && start.canExtendSession == true)
+        precondition(start.sessionProgress == 0 && start.sessionHeading == start.timeLabel)
         precondition(engine.perform(.setSessionPolicy(SessionPolicy())).error != nil)
         device.elapsed += 899.5
         precondition(engine.snapshot.remainingSeconds == 1)
+        let beforeExtension = engine.snapshot.sessionProgress!
+        precondition(beforeExtension > 0.99 && beforeExtension < 1)
         device.saveFails = true
         precondition(engine.perform(.extendSession).error != nil && engine.snapshot.remainingSeconds == 1)
         device.saveFails = false
         let extended = engine.perform(.extendSession)
         precondition(extended.snapshot.remainingSeconds == 1801 && extended.error == nil)
+        let afterExtension = extended.snapshot.sessionProgress!
+        precondition(afterExtension < beforeExtension && afterExtension > 0.33 && afterExtension < 0.34)
         device.elapsed += 0.5
         let resumed = ProtectionEngine(io: device)
         precondition(resumed.snapshot.remainingSeconds == 1800 && resumed.snapshot.keepAwakeEnabled)
@@ -45,6 +50,7 @@ extension IntegrationChecks {
         precondition(resumed.perform(.extendSession).error != nil, "revived expired timer")
         precondition(!device.disabled && !resumed.snapshot.keepAwakeEnabled)
         precondition(resumed.snapshot.safetyReason == nil && resumed.snapshot.lastSessionEnd == .timeLimit)
+        precondition(resumed.snapshot.sessionProgress == nil)
         precondition(device.stored?.timer == nil && device.stored?.sessionPolicy == timed)
         precondition(resumed.perform(.setKeepAwake(true)).snapshot.remainingSeconds == 900)
 

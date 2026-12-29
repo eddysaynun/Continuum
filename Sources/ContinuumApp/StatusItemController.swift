@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     private var statusUpdates: AnyCancellable?
     private var wakeEvents: AnyCancellable?
     private var detailsWindow: NSWindow?
+    private let selection = DetailSelection()
     private static let mouseDown: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
     private var clickMonitors: [Any] = []
     private var isOpeningPopover = false
@@ -141,7 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         button.action = #selector(togglePopover)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
-        let content = MenuPopover(model: .shared) { [weak self] in self?.showDetails() }
+        let content = MenuPopover(model: .shared) { [weak self] metric in self?.showDetails(trend: metric) }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
                 guard size.height > 0, self?.popover.contentSize != size else { return }
                 self?.popover.contentSize = size
@@ -194,29 +195,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         }
     }
 
-    private func showDetails() {
+    func openPage(_ page: DetailPage) {
+        if detailsWindow?.attachedSheet == nil { selection.page = page }
+        showDetails()
+    }
+
+    func openDiagnostics() {
+        showDetails()
+        if detailsWindow?.attachedSheet == nil { selection.showDiagnostics = true }
+    }
+
+    static func makeWindow(model: AppModel, selection: DetailSelection) -> NSWindow {
+        let controller = NSHostingController(rootView: DetailWindow(model: model, selection: selection))
+        controller.sizingOptions = []
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: DetailWindow.initialSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = localized(selection.page.rawValue)
+        window.titleVisibility = .hidden
+        window.toolbarStyle = .unified
+        window.contentViewController = controller
+        window.contentMinSize = DetailWindow.minimumSize
+        // Installing a hosting controller can replace the content rect with its initial fitting size.
+        window.setContentSize(DetailWindow.initialSize)
+        window.isReleasedWhenClosed = false
+        return window
+    }
+
+    private func showDetails(trend: HardwareMetric? = nil) {
         AppModel.shared.setVisible(.details, true)
         popover.performClose(nil)
+        if let trend, detailsWindow?.attachedSheet == nil { selection.showTrend(trend) }
         if detailsWindow == nil {
-            let controller = NSHostingController(rootView: DetailWindow(model: .shared))
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 760, height: 370),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                backing: .buffered,
-                defer: false
-            )
-            window.title = "Continuum"
-            window.titleVisibility = .hidden
-            window.titlebarAppearsTransparent = true
-            window.contentMinSize = NSSize(width: 740, height: 360)
-            window.contentViewController = controller
-            window.isReleasedWhenClosed = false
+            let window = Self.makeWindow(model: .shared, selection: selection)
             window.delegate = self
             window.center()
             detailsWindow = window
         }
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
+        if detailsWindow?.isMiniaturized == true { detailsWindow?.deminiaturize(nil) }
         detailsWindow?.makeKeyAndOrderFront(nil)
     }
 }

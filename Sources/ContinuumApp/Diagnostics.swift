@@ -9,7 +9,9 @@ struct DiagnosticReport {
         let title: String
         let value: String
         var id: String { title }
-        init(_ title: String, _ value: String) {
+        let attention: Bool
+        init(_ title: String, _ value: String, attention: Bool = false) {
+            self.attention = attention
             self.title = localized(title)
             self.value = localized(value)
         }
@@ -26,10 +28,11 @@ struct DiagnosticReport {
         var result = [
             Row("Continuum", version.map { "\($0) (\(build ?? "—"))" } ?? "开发构建"),
             Row("macOS", "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"),
-            Row("保护服务", snapshot.helperConnected ? "已连接" : issue?.rawValue ?? "等待连接")
+            Row("保护服务", snapshot.helperConnected ? "已连接" : issue?.rawValue ?? "等待连接",
+                attention: !snapshot.helperConnected && issue != nil)
         ]
         guard snapshot.helperConnected else {
-            result.append(Row("系统休眠", "未确认"))
+            result.append(Row("系统休眠", "未确认", attention: true))
             rows = result
             return
         }
@@ -43,13 +46,16 @@ struct DiagnosticReport {
         } else {
             sleep = "未确认"
         }
-        result.append(Row("系统休眠", sleep))
+        result.append(Row("系统休眠", sleep, attention: snapshot.sleepRecoveryPending == true ||
+                          snapshot.sleepBlockedExternally || snapshot.sleepCheckFailed == true))
         result.append(Row("合盖模式", snapshot.keepAwakeEnabled ? "已开启" : "已关闭"))
-        result.append(Row("电量传感器", snapshot.batteryPercent == nil ? "无读数" : "可用"))
-        result.append(Row("温度传感器", snapshot.hottestTemperature == nil ? "无读数" : "可用"))
+        result.append(Row("电量传感器", snapshot.batteryPercent == nil ? "无读数" : "可用",
+                          attention: snapshot.batteryPercent == nil))
+        result.append(Row("温度传感器", snapshot.hottestTemperature == nil ? "无读数" : "可用",
+                          attention: snapshot.hottestTemperature == nil))
         result.append(Row("风扇转速", snapshot.fanRPM == nil ? "无读数" : "可用"))
-        if snapshot.stateSaveFailed == true { result.append(Row("状态保存", "正在重试")) }
-        if snapshot.safetyReason != nil { result.append(Row("保护事件", "待确认")) }
+        if snapshot.stateSaveFailed == true { result.append(Row("状态保存", "正在重试", attention: true)) }
+        if snapshot.safetyReason != nil { result.append(Row("保护事件", "待确认", attention: true)) }
         rows = result
     }
 }
@@ -63,7 +69,7 @@ struct DiagnosticsView: View {
         let report = DiagnosticReport(snapshot: model.snapshot, issue: model.connectionIssue)
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("运行诊断").font(.headline)
+                Text("运行诊断").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(localized(model.snapshot.helperConnected ? "重新检查" : "重连")) {
                     copied = false
@@ -73,26 +79,26 @@ struct DiagnosticsView: View {
             }
             // A sheet can stay at its original height when a reconnect adds rows.
             // Keep the actions outside the scrollable area at every window size.
-            Panel(inset: 10) {
-                ViewThatFits(in: .vertical) {
+            ViewThatFits(in: .vertical) {
+                readings(report)
+                readings(report, spacing: 2).font(.callout)
+                ScrollView {
                     readings(report)
-                    readings(report, spacing: 2).font(.callout)
-                    ScrollView {
-                        readings(report)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
+            .padding(10)
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             if !model.snapshot.helperConnected {
                 Text("请保持屏幕打开。若重连失败，请使用完整安装包重新安装应用和保护服务。")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Ink.detail)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let observation = model.snapshot.sleepObservation {
                 HStack {
                     Text("上次检查系统休眠")
                     Text(observation.checkedAt, format: .dateTime.hour().minute().second())
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Ink.detail)
             }
             HStack {
                 Button(localized(copied ? "已复制" : "复制诊断信息")) {
@@ -109,6 +115,7 @@ struct DiagnosticsView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onExitCommand { dismiss() }
         .onAppear {
             if model.canConfigure { model.inspectStatus() }
         }
@@ -122,9 +129,14 @@ struct DiagnosticsView: View {
         VStack(spacing: spacing) {
             ForEach(report.rows) { row in
                 HStack {
-                    Text(row.title).foregroundStyle(.secondary)
+                    Text(row.title).foregroundStyle(Ink.detail)
                     Spacer()
-                    Text(row.value).monospacedDigit()
+                    if row.attention {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Ink.caution)
+                            .accessibilityHidden(true)
+                    }
+                    Text(row.value).monospacedDigit().foregroundStyle(row.attention ? Ink.caution : .primary)
                 }
                 .accessibilityElement(children: .combine)
             }

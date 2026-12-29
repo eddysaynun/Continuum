@@ -244,3 +244,18 @@
 "无法读取系统休眠状态。" = "Could not read the system sleep setting.";
 "未能开启合盖模式。" = "Could not turn on Keep Awake.";
 "未能恢复系统休眠。" = "Could not restore system sleep.";
+
+/* HardwareTrends.swift */
+"返回实时" = "Go Live";
+"取消选中读数（Esc）" = "Clear Selection (Esc)";
+"点按固定读数，按左右方向键逐点查看" = "Click to pin a reading. Use the arrow keys to step through readings.";
+
+/* SessionControls.swift */
+"已运行" = "Elapsed";
+"供电" = "Power";
+"运行设置" = "Session";
+
+/* ContinuumApp.swift */
+"通知" = "Notifications";
+"当前任务" = "Current Session";
+"版本记录" = "Release notes";

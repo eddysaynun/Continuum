@@ -38,16 +38,39 @@ struct Trend {
     let high: Double
     let average: Double
 
-    func point(near date: Date?) -> TrendPoint? {
-        guard let date else { return nil }
-        // Pointer events are more frequent than samples. Search only the two
-        // bracketing measurements, even with a full hour of data.
+    private func lowerBound(_ date: Date) -> Int {
         var next = points.startIndex
         var end = points.endIndex
         while next < end {
             let mid = next + (end - next) / 2
             if points[mid].date < date { next = mid + 1 } else { end = mid }
         }
+        return next
+    }
+
+    // Keep a pinned reading attached to its timestamp as the time window moves.
+    // A selection that expired must never silently jump to a newer reading.
+    func point(at date: Date?) -> TrendPoint? {
+        guard let date else { return nil }
+        let index = lowerBound(date)
+        guard index < points.endIndex, points[index].date == date else { return nil }
+        return points[index]
+    }
+
+    func adjacent(to date: Date?, forward: Bool) -> TrendPoint? {
+        guard !points.isEmpty else { return nil }
+        guard let date else { return forward ? points.first : points.last }
+        let index = lowerBound(date)
+        if !forward { return points[max(0, index - 1)] }
+        guard index < points.count else { return points.last }
+        return points[points[index].date == date ? min(points.count - 1, index + 1) : index]
+    }
+
+    func point(near date: Date?) -> TrendPoint? {
+        guard let date else { return nil }
+        // Pointer events are more frequent than samples. Search only the two
+        // bracketing measurements, even with a full hour of data.
+        let next = lowerBound(date)
         let neighbors = points[max(0, next - 1)..<min(points.endIndex, next + 1)]
         let spansGap = neighbors.first?.segment != neighbors.last?.segment ||
             (next == points.endIndex && current == nil)

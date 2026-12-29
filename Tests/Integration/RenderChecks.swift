@@ -9,8 +9,10 @@ extension IntegrationChecks {
         var light = 0
         var dark = 0
         let margin = bitmap.pixelsWide / 24
-        for y in stride(from: rows.lowerBound, to: rows.upperBound, by: max(1, rows.count / 56)) {
-            for x in stride(from: margin, to: bitmap.pixelsWide - margin, by: max(1, bitmap.pixelsWide / 100)) {
+        // Sparse empty states have no in-content navigation. Sample small text
+        // closely enough that the grid can't step across an entire caption.
+        for y in stride(from: rows.lowerBound, to: rows.upperBound, by: max(1, rows.count / 180)) {
+            for x in stride(from: margin, to: bitmap.pixelsWide - margin, by: max(1, bitmap.pixelsWide / 300)) {
                 guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.7 else { continue }
                 let luma = 0.21 * color.redComponent + 0.72 * color.greenComponent + 0.07 * color.blueComponent
                 if luma < 0.4 { dark += 1 }
@@ -31,15 +33,21 @@ extension IntegrationChecks {
         }
         let background = brightness(8, height / 2)
         func ink(_ x: Int, _ y: Int) -> Bool { abs(brightness(x, y) - background) > 0.15 }
-        if name == "empty" || name == "empty-dark" {
+        if name == "ready-accessible" {
+            precondition(abs(brightness(260, 35) - background) < 0.01, "Expected a solid session background")
+            precondition((14...18).contains { ink($0, 50) }, "Missing high-contrast session outline")
+        } else if name == "menu-accessible" {
+            // A solid popover must completely cover the bright test backdrop.
+            precondition(brightness(8, 8) < 0.4, "Popover leaked its backdrop")
+        } else if name == "empty" || name == "empty-dark" {
             var bounds = CGRect.null
-            for y in stride(from: 64, to: height - 12, by: 2) {
+            for y in stride(from: 12, to: height - 12, by: 2) {
                 for x in stride(from: 16, to: width - 16, by: 2) where ink(x, y) {
                     bounds = bounds.union(CGRect(x: x, y: y, width: 1, height: 1))
                 }
             }
             precondition(!bounds.isNull && abs(bounds.midX - size.width / 2) < 10 &&
-                         abs(bounds.midY - (size.height + 42) / 2) < 16, "Off-center history: \(bounds)")
+                         abs(bounds.midY - size.height / 2) < 12, "Off-center history: \(bounds)")
         } else if name.hasPrefix("diagnostics-") && name != "diagnostics-offline" {
             // The area to the right of the timestamp and above Done must be clear.
             for y in (height - 72)..<(height - 48) {
@@ -53,6 +61,7 @@ extension IntegrationChecks {
     /// Host the real views off screen with an in-memory channel. Never open or install the app.
     @MainActor static func render(to directory: URL) throws {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        checkReadingContrast()
         checkLocalizedUI(english: CommandLine.arguments.contains("(en)"))
         checkNativeMenu()
         checkPopoverDismissal()
@@ -65,16 +74,25 @@ extension IntegrationChecks {
                              loginItems: LoginItemManager(directory: directory)) { channel }
 
         @MainActor func capture<Content: View>(_ name: String, _ content: Content,
-                                              size: NSSize? = nil, dark: Bool = false) throws {
+                                              size: NSSize? = nil, dark: Bool = false,
+                                              highContrast: Bool = false) throws {
+            // A live NSPopover supplies the backdrop. A borderless off-screen host has none.
             let hosting = NSHostingView(rootView: content
+                .background(Color(nsColor: .windowBackgroundColor))
                 .environment(\.colorScheme, dark ? .dark : .light)
+                // Changing NSWindow.appearance alone doesn't change SwiftUI's accessibility flags.
+                .environment(\.useSolidSurfaces, highContrast)
                 .environment(\.appearsActive, true))
             let target = size ?? hosting.fittingSize
             let rect = NSRect(origin: .zero, size: target)
             let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             defer { window.close() }
-            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            if highContrast {
+                window.appearance = NSAppearance(named: dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+            } else {
+                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            }
             hosting.sizingOptions = []
             window.contentView = hosting
             hosting.frame = rect
@@ -112,10 +130,20 @@ extension IntegrationChecks {
         }
         emit()
         // A short window must scroll instead of squeezing the panels beneath their last row.
-        let controls = NSHostingController(rootView: DetailWindow(model: model).overviewControls)
-        let required = controls.sizeThatFits(in: NSSize(width: minimum.width - 36, height: 138))
-        precondition(required.height >= 28 + 4 * 24 + 3 * 12, "Clipped overview controls: \(required)")
+        for narrow in [false, true] {
+            let columns = DetailWindow(model: model).overviewControls(narrow: narrow)
+            let controls = NSHostingController(rootView: columns)
+            let width = narrow ? DetailWindow.minimumSize.width - 32 : minimum.width - 40
+            let required = controls.sizeThatFits(in: NSSize(width: width, height: 80))
+            let groupHeight: CGFloat = 3 * 28 + 3 * 6 + 14
+            precondition(required.height >= groupHeight * (narrow ? 2 : 1), "Clipped controls: \(required)")
+        }
         try capture("ready", DetailWindow(model: model), size: mainSize)
+        try checkDetailToolbar(model: model, to: directory)
+        try capture("ready-narrow", DetailWindow(model: model), size: NSSize(width: 520, height: 540))
+        try capture("ready-small", DetailWindow(model: model), size: DetailWindow.minimumSize)
+        try capture("ready-accessible", DetailWindow(model: model).dynamicTypeSize(.accessibility5),
+                    size: NSSize(width: 520, height: 600), highContrast: true)
         sample.sessionPolicy?.duration = SessionDuration(rawValue: 75)!
         emit()
         try capture("custom", DetailWindow(model: model), size: minimum, dark: true)
@@ -123,9 +151,13 @@ extension IntegrationChecks {
             .frame(width: 296).padding().background(Color(nsColor: .windowBackgroundColor)))
         sample.sessionPolicy?.duration = .hour
         emit()
-        try capture("menu", MenuPopover(model: model, showDetails: {}))
+        try capture("menu", MenuPopover(model: model) { _ in })
+        try capture("menu-accessible", MenuPopover(model: model) { _ in }
+            .dynamicTypeSize(.accessibility5).background(Color.white), dark: true, highContrast: true)
         try capture("settings", ContinuumSettings(model: model))
         try capture("settings-dark", ContinuumSettings(model: model), dark: true)
+        try capture("settings-accessible", ContinuumSettings(model: model).dynamicTypeSize(.accessibility5),
+                    highContrast: true)
         defaults.set(true, forKey: "notifyAutomaticEnds")
         let enabledChannel = TestChannel()
         let enabledAlerts = AppModel(monitor: false, defaults: defaults,
@@ -138,7 +170,7 @@ extension IntegrationChecks {
         sample.sessionPolicy?.duration = .unlimited
         sample.elapsedSeconds = 3885
         emit()
-        try capture("unlimited", MenuPopover(model: model, showDetails: {}))
+        try capture("unlimited", MenuPopover(model: model) { _ in })
         sample.keepAwakeEnabled = false
         sample.sessionPolicy?.duration = .hour
         sample.elapsedSeconds = nil
@@ -165,11 +197,22 @@ extension IntegrationChecks {
         }
         try capture("overview", DetailWindow(model: model), size: mainSize)
         try capture("active", DetailWindow(model: model), size: minimum, dark: true)
+        try capture("active-narrow", DetailWindow(model: model), size: NSSize(width: 520, height: 540), dark: true)
+        try checkDetailToolbar(model: model, to: directory, dark: true)
         sample.temporarySession = true
         emit()
-        try capture("menu-active", MenuPopover(model: model, showDetails: {}), dark: true)
+        try capture("menu-active", MenuPopover(model: model) { _ in }, dark: true)
         try capture("trends", DetailWindow(model: model, selection: DetailSelection(page: .trends)), size: mainSize)
         try capture("trends-dark", DetailWindow(model: model, selection: DetailSelection(page: .trends)), size: minimum, dark: true)
+        try capture("trends-narrow", DetailWindow(model: model, selection: DetailSelection(page: .trends)),
+                    size: DetailWindow.minimumSize)
+        try capture("fan-narrow", DetailWindow(model: model,
+                    selection: DetailSelection(page: .trends, metric: .fan)), size: DetailWindow.minimumSize)
+        let readings = model.history.trend(for: .temperature, range: .quarterHour)!
+        let pinned = readings.points.max { $0.value < $1.value }!
+        try capture("trend-selection", TrendChart(trend: readings, metric: .temperature, connected: true,
+                    threshold: sample.thermalLimit, height: 190, cursor: .pinned(pinned.date))
+                    .frame(width: 488).padding(16), dark: true)
         let wholeHour = DetailSelection(page: .trends, range: .hour)
         let repeats = ProcessInfo.processInfo.environment["CONTINUUM_PROFILE"] == "1" ? 5 : 1
         for _ in 0..<repeats {
@@ -178,7 +221,7 @@ extension IntegrationChecks {
             print("Hour chart render", ContinuousClock.now - start)
         }
         for metric in [HardwareMetric.fan, .battery] {
-            var selection = DetailSelection(range: .hour)
+            let selection = DetailSelection(range: .hour)
             selection.showTrend(metric)
             try capture(metric == .fan ? "fan" : "battery", DetailWindow(model: model, selection: selection), size: mainSize)
         }
@@ -200,11 +243,26 @@ extension IntegrationChecks {
         emit()
         try capture("events", DetailWindow(model: model, selection: DetailSelection(page: .events)),
                     size: NSSize(width: 760, height: 426))
+        try capture("events-narrow", DetailWindow(model: model, selection: DetailSelection(page: .events)),
+                    size: NSSize(width: 520, height: 540), dark: true)
+        let recent = sample.events
+        sample.events = (0..<ProtectionEvent.limit).map { index in
+            let kind: ProtectionEvent.Kind = index.isMultiple(of: 2)
+                ? .ended(.timeLimit) : .started(SessionPolicy(duration: .hour))
+            return ProtectionEvent(date: base.addingTimeInterval(-Double(index) * 14_400), kind: kind,
+                                   sample: SensorSample(batteryPercent: 75, hottestTemperature: 51),
+                                   thermalLimit: 85, elapsedSeconds: 3600)
+        }
+        emit()
+        try capture("events-long", DetailWindow(model: model, selection: DetailSelection(page: .events))
+            .dynamicTypeSize(.accessibility5), size: NSSize(width: 520, height: 540), highContrast: true)
+        checkDetailInteractions(model: model)
+        sample.events = recent
         sample.safetyReason = "overTemperature"
         sample.sleepRecoveryPending = true
         sample.events?[0].recoveredAt = nil
         emit()
-        try capture("pending", MenuPopover(model: model, showDetails: {}))
+        try capture("pending", MenuPopover(model: model) { _ in })
         sample.sleepRecoveryPending = false
         emit()
         try capture("safety", DetailWindow(model: model), size: mainSize, dark: true)
@@ -222,7 +280,7 @@ extension IntegrationChecks {
         sample.sleepObservation = SleepObservation(disabled: true, checkedAt: base)
         sample.sampledAt = base.addingTimeInterval(3_003)
         emit()
-        try capture("external", MenuPopover(model: model, showDetails: {}))
+        try capture("external", MenuPopover(model: model) { _ in })
         try capture("diagnostics", DiagnosticsView(model: model))
         if model.commandPending { channel.reply(sample) }
         let sheetSize = NSSize(width: 432, height: 320)
@@ -243,6 +301,7 @@ extension IntegrationChecks {
         channel.disconnected?()
         precondition(!model.snapshot.helperConnected && model.connectionFailed)
         try capture("diagnostics-offline", DiagnosticsView(model: model), dark: true)
+        try capture("menu-offline", MenuPopover(model: model) { _ in })
         try capture("offline", DetailWindow(model: model), size: mainSize)
         try capture("settings-offline", ContinuumSettings(model: model))
     }

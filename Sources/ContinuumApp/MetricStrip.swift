@@ -4,9 +4,9 @@ import SwiftUI
 extension HardwareMetric {
     var color: Color {
         switch self {
-        case .temperature: return .blue
-        case .fan: return .teal
-        case .battery: return .green
+        case .temperature: return Ink.temperature
+        case .fan: return Ink.fan
+        case .battery: return Ink.battery
         }
     }
 
@@ -22,11 +22,13 @@ extension HardwareMetric {
         }
     }
 
-    func warns(_ snapshot: RuntimeSnapshot) -> Bool {
+    func warning(_ snapshot: RuntimeSnapshot) -> String? {
         switch self {
-        case .temperature: return snapshot.tooHot
-        case .battery: return snapshot.batteryTooLow
-        case .fan: return false
+        case .temperature where snapshot.tooHot:
+            return SafetyReason.overTemperature.title(reserve: nil)
+        case .battery where snapshot.batteryTooLow:
+            return SafetyReason.lowBattery.title(reserve: snapshot.batteryReserve)
+        default: return nil
         }
     }
 
@@ -41,53 +43,81 @@ extension HardwareMetric {
 
 struct MetricStrip: View {
     @ObservedObject var model: AppModel
-    var showTrend: ((HardwareMetric) -> Void)?
+    var compact = false
+    let showTrend: (HardwareMetric) -> Void
 
     var body: some View {
-        HStack(spacing: showTrend == nil ? 8 : 12) {
+        HStack(spacing: compact ? 8 : 12) {
             ForEach(HardwareMetric.allCases, id: \.self) { metric in
-                if let showTrend {
-                    Button { showTrend(metric) } label: {
-                        Panel {
-                            HStack(spacing: 8) {
-                                reading(metric, compact: false)
-                                Spacer(minLength: 0)
-                                if let trend = model.history.trend(for: metric, range: .quarterHour),
-                                   trend.current != nil, trend.points.count >= 2 {
+                if metric != .temperature { Divider() }
+                Button { showTrend(metric) } label: {
+                    HStack(spacing: 6) {
+                        reading(metric)
+                        if !compact {
+                            Spacer(minLength: 0)
+                            if let trend = model.history.trend(for: metric, range: .quarterHour),
+                               trend.current != nil, trend.points.count >= 2 {
+                                ViewThatFits(in: .horizontal) {
                                     Sparkline(trend: trend, color: metric.color)
-                                        .frame(maxWidth: 88, idealHeight: 36, maxHeight: 36)
+                                        .frame(minWidth: 56, maxWidth: 84, minHeight: 34, maxHeight: 34)
+                                    Color.clear.frame(width: 0, height: 0)
                                 }
                             }
+                            chevron
                         }
                     }
-                    .buttonStyle(.plain)
-                    .help(localized("查看%@趋势", metric.title))
-                } else {
-                    Panel(inset: 10) { reading(metric, compact: true) }
+                    .padding(.horizontal, compact ? 0 : 6)
+                    .padding(.vertical, compact ? 0 : 7)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(ReadingStyle())
+                .help(localized("查看%@趋势", metric.title))
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func reading(_ metric: HardwareMetric, compact: Bool) -> some View {
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Ink.detail)
+            .accessibilityHidden(true)
+    }
+
+    private func reading(_ metric: HardwareMetric) -> some View {
         let onAC = model.snapshot.onACPower == true
         let title = metric == .battery && onAC ? localized("电量 · 接电") : metric.title
-        let warning = metric.warns(model.snapshot)
-        return VStack(alignment: .leading, spacing: compact ? 5 : 9) {
-            HStack(spacing: 5) {
-                Image(systemName: metric.symbol(model.snapshot))
-                    .foregroundStyle(warning ? .red : metric.color)
-                Text(title).foregroundStyle(.secondary)
+        let warning = metric.warning(model.snapshot)
+        let value = metric.reading(model.snapshot)
+        let spoken = value == "—" ? localized("无读数") : value
+        return VStack(alignment: compact ? .center : .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Image(systemName: warning != nil ? "exclamationmark.triangle.fill" : metric.symbol(model.snapshot))
+                    .foregroundStyle(warning != nil ? Ink.danger : metric.color)
+                Text(title).foregroundStyle(Ink.detail)
+                if compact { chevron }
             }
             .font(compact ? .caption : .callout)
-            Text(metric.reading(model.snapshot))
-                .font(.system(compact ? .body : .title2, design: .rounded, weight: .semibold).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(warning ? Color.red : Color.primary)
+            Text(value)
+                .font(.system(compact ? .headline : .title2, design: .rounded, weight: .semibold).monospacedDigit())
+                .foregroundStyle(warning != nil ? Ink.danger : Color.primary)
         }
         .fixedSize(horizontal: true, vertical: false)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue([spoken, warning].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+private struct ReadingStyle: ButtonStyle {
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Color.primary.opacity(configuration.isPressed ? 0.12 : hovered ? 0.06 : 0),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .onHover { hovered = $0 }
     }
 }
 

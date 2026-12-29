@@ -20,7 +20,11 @@ struct ContinuumSettings: View {
                         Text(display.title).tag(display)
                     }
                 }
+            }
+            Section("通知") {
                 NotificationOptions(notices: notices)
+            }
+            Section("自动恢复休眠") {
                 if model.snapshot.helperConnected, model.snapshot.batteryReserve != nil {
                     LabeledContent("电量保护阈值") { BatteryReservePicker(model: model) }
                 }
@@ -29,19 +33,24 @@ struct ContinuumSettings: View {
                         ThermalSlider(model: model)
                             .labelsHidden()
                     } else {
-                        Text("保护服务未连接").foregroundStyle(.secondary)
+                        Text("保护服务未连接").foregroundStyle(Ink.detail)
                     }
                 }
             }
             if let error = model.errorMessage {
-                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Ink.caution) }
             }
             Section("软件更新") {
-                UpdateOptions(updates: model.updates)
+                AutomaticUpdatesToggle(updates: model.updates)
+                HStack {
+                    ReleaseNotesLink().fixedSize()
+                    Spacer(minLength: 12)
+                    CheckForUpdatesButton(updates: model.updates)
+                }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: notices.enabled ? 510 : 470)
+        .frame(width: 470, height: 580)
     }
 }
 
@@ -58,7 +67,7 @@ private struct StartupOptions: View {
     }
 }
 
-private struct UpdateOptions: View {
+struct CheckForUpdatesButton: View {
     @ObservedObject var updates: UpdateController
 
     var body: some View {
@@ -68,36 +77,46 @@ private struct UpdateOptions: View {
             Button("检查更新…", action: updates.check)
                 .disabled(!updates.canCheck)
         }
+    }
+}
+
+private struct AutomaticUpdatesToggle: View {
+    @ObservedObject var updates: UpdateController
+
+    var body: some View {
         Toggle("自动更新", isOn: Binding(
             get: { updates.automaticUpdates },
             set: { updates.setAutomaticUpdates($0) }
         ))
-        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-           let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
-            Link(localized("版本记录（%@）", version), destination: releases)
+    }
+}
+
+private struct ReleaseNotesLink: View {
+    var body: some View {
+        if let releases = URL(string: "https://github.com/eddysaynun/Continuum/releases") {
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            Link(version.map { localized("版本记录（%@）", $0) } ?? localized("版本记录"), destination: releases)
         }
     }
 }
 
 private struct StartupMenu: View {
     @ObservedObject var model: AppModel
-    let diagnose: () -> Void
 
     var body: some View {
         Menu {
             SettingsLink { Label("设置…", systemImage: "gearshape") }
-            Button("运行诊断…", systemImage: "stethoscope", action: diagnose)
             StartupOptions(model: model)
             Divider()
-            UpdateOptions(updates: model.updates)
+            CheckForUpdatesButton(updates: model.updates)
+            AutomaticUpdatesToggle(updates: model.updates)
+            ReleaseNotesLink()
             Divider()
             Button("退出 Continuum", action: model.requestUserQuit)
         } label: {
-            Image(systemName: "ellipsis")
+            Label("更多设置", systemImage: "ellipsis")
         }
-        .menuStyle(.borderlessButton)
-        .frame(width: 30)
-        .accessibilityLabel("更多设置")
+        .help("更多设置")
     }
 }
 
@@ -107,7 +126,7 @@ private struct StatusBanners: View {
     var body: some View {
         if model.connectionFailed {
             HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Ink.caution)
                 Text("暂时无法验证休眠状态，请保持屏幕打开。").font(.callout)
                 Spacer()
                 Button("重连", action: model.reconnect)
@@ -117,11 +136,11 @@ private struct StatusBanners: View {
         }
         if model.snapshot.stateSaveFailed == true {
             Label("状态保存失败，正在重试", systemImage: "exclamationmark.triangle")
-                .font(.callout).foregroundStyle(.orange)
+                .font(.callout).foregroundStyle(Ink.caution)
         }
         if model.snapshot.helperConnected && model.snapshot.sleepRecoveryPending == true {
             HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.red)
+                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(Ink.danger)
                 Text("尚未确认休眠已恢复，请保持屏幕打开。").font(.callout)
                 Spacer()
                 Button("重试") { model.setKeepAwake(false) }.disabled(!model.canConfigure)
@@ -130,7 +149,7 @@ private struct StatusBanners: View {
             .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
         } else if model.snapshot.sleepBlockedExternally || model.snapshot.sleepCheckFailed == true {
             HStack(spacing: 10) {
-                Image(systemName: "moon.zzz").foregroundStyle(.orange)
+                Image(systemName: "moon.zzz").foregroundStyle(Ink.caution)
                 Text(localized(model.snapshot.sleepBlockedExternally
                      ? "合盖已关，其他设置仍在阻止系统休眠。"
                      : "休眠状态未确认，请保持屏幕打开。")).font(.callout)
@@ -156,10 +175,10 @@ private struct StatusBanners: View {
 
         if let error = model.errorMessage {
             HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                Text(error).font(.caption).lineLimit(3)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Ink.danger)
+                Text(error).font(.callout).fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                Button { model.clearError() } label: { Image(systemName: "xmark") }
+                Button { model.clearError() } label: { Image(systemName: "xmark").frame(width: 26, height: 26).contentShape(Rectangle()) }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("关闭错误提示")
             }
@@ -171,45 +190,54 @@ private struct StatusBanners: View {
 
 struct MenuPopover: View {
     @ObservedObject var model: AppModel
-    let showDetails: () -> Void
+    let showDetails: (HardwareMetric?) -> Void
+    @State private var editingDuration = false
+    @Environment(\.useSolidSurfaces) private var solid
 
     var body: some View {
-        VStack(spacing: 10) {
-            IdentityHeader(snapshot: model.snapshot) {
-                if model.canStartTimed {
-                    Menu("临时运行") {
-                        ForEach(SessionDuration.quickChoices, id: \.self) { choice in
-                            Button(choice.title) { model.startTimed(choice) }
-                        }
-                    }
-                    .fixedSize()
-                }
+        VStack(spacing: 12) {
+            if model.snapshot.helperConnected {
+                SessionHeader(model: model, editingDuration: editingDuration, compact: true)
+            } else if !model.connectionFailed {
+                ProgressView("正在连接保护服务").controlSize(.small)
             }
             StatusBanners(model: model)
             if model.snapshot.helperConnected {
-                MetricStrip(model: model)
-                LidModeCard(model: model)
-                Panel {
-                    HStack(spacing: 12) {
-                        Label("温度保护", systemImage: "shield.lefthalf.filled")
+                Divider()
+                VStack(spacing: 6) {
+                    SessionOptions(model: model, editing: $editingDuration, compact: true)
+                    HStack(spacing: 16) {
+                        Text("温度保护")
                         ThermalSlider(model: model)
                     }
+                    .frame(minHeight: 28)
                 }
+                Divider()
+                MetricStrip(model: model, compact: true) { showDetails($0) }
             }
-            HStack {
-                Button("退出 Continuum", systemImage: "power", action: model.requestUserQuit)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("打开详情", action: showDetails)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+            Divider()
+            HStack(spacing: 12) {
+                Button(action: model.requestUserQuit) {
+                    Label("退出 Continuum", systemImage: "power")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .help("退出 Continuum")
+                Spacer(minLength: 4)
+                if model.snapshot.helperConnected {
+                    SessionAction(model: model, editingDuration: editingDuration)
+                }
+                Button("打开详情") { showDetails(nil) }
             }
         }
         .padding(16)
-        .frame(width: 400)
+        .frame(width: 368)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background {
+            if solid { Color(nsColor: .windowBackgroundColor) }
+        }
     }
 }
 
@@ -219,25 +247,70 @@ enum DetailPage: String, CaseIterable {
     case events = "记录"
 }
 
-struct DetailSelection {
-    var page: DetailPage = .overview
-    var metric: HardwareMetric = .temperature
-    var range: TrendRange = .quarterHour
+@MainActor
+final class DetailSelection: ObservableObject {
+    @Published var page: DetailPage
+    @Published var metric: HardwareMetric
+    @Published var range: TrendRange
+    @Published var showDiagnostics = false
 
-    mutating func showTrend(_ selected: HardwareMetric) {
+    init(page: DetailPage = .overview, metric: HardwareMetric = .temperature, range: TrendRange = .quarterHour) {
+        self.page = page
+        self.metric = metric
+        self.range = range
+    }
+
+    func showTrend(_ selected: HardwareMetric) {
         metric = selected
         page = .trends
     }
 }
 
 struct DetailWindow: View {
+    // The full-size content area includes the unified window toolbar.
+    static let initialSize = NSSize(width: 744, height: 416)
+    static let minimumSize = NSSize(width: 520, height: 344)
+
     @ObservedObject var model: AppModel
-    @State var selection = DetailSelection()
-    @State private var showDiagnostics = false
+    @ObservedObject var selection = DetailSelection()
+    @State private var editingDuration = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            IdentityHeader(snapshot: model.snapshot) {
+        GeometryReader { geometry in
+            let narrow = geometry.size.width < 660
+            let empty = selection.page == .events && (model.snapshot.events?.isEmpty ?? true)
+            ScrollView {
+                VStack(spacing: 16) {
+                    StatusBanners(model: model)
+                    switch selection.page {
+                    case .overview:
+                        overview(narrow: narrow)
+                    case .trends:
+                        HardwareTrends(model: model, metric: $selection.metric, range: $selection.range,
+                                       height: max(152, geometry.size.height - 144))
+                    case .events:
+                        EventHistory(model: model)
+                    }
+                }
+                .padding(.horizontal, narrow ? 16 : 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: empty ? .center : .top)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .id(selection.page)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .navigationTitle(localized(selection.page.rawValue))
+        .toolbar {
+            if selection.page != .overview && model.snapshot.helperConnected && model.snapshot.keepAwakeEnabled {
+                ToolbarItem(placement: .navigation) {
+                    Button { selection.page = .overview } label: {
+                        Label(model.snapshot.sessionHeading, systemImage: "timer")
+                    }
+                    .help(model.snapshot.sessionHeading)
+                }
+            }
+            ToolbarItem(placement: .principal) {
                 Picker("视图", selection: $selection.page) {
                     ForEach(DetailPage.allCases, id: \.self) { page in
                         Text(localized(page.rawValue)).tag(page)
@@ -246,46 +319,29 @@ struct DetailWindow: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-                StartupMenu(model: model) { showDiagnostics = true }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
-            GeometryReader { geometry in
-                let emptyHistory = selection.page == .events && model.snapshot.events?.isEmpty == true
-                ScrollView {
-                    VStack(spacing: 12) {
-                        StatusBanners(model: model)
-                        switch selection.page {
-                        case .overview:
-                            overview
-                        case .trends:
-                            HardwareTrends(model: model, metric: $selection.metric, range: $selection.range,
-                                           height: max(144, geometry.size.height - 155))
-                        case .events:
-                            EventHistory(model: model)
-                        }
-                    }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, minHeight: geometry.size.height,
-                           alignment: emptyHistory ? .center : .top)
-                }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("运行诊断…", systemImage: "stethoscope") { selection.showDiagnostics = true }
+                    .help("运行诊断…")
+                StartupMenu(model: model)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .sheet(isPresented: $showDiagnostics) {
+        .sheet(isPresented: $selection.showDiagnostics) {
             DiagnosticsView(model: model).presentationSizing(.fitted)
         }
     }
 
-    @ViewBuilder private var overview: some View {
+    @ViewBuilder private func overview(narrow: Bool) -> some View {
         if model.snapshot.helperConnected {
+            SessionHeader(model: model, editingDuration: editingDuration, narrow: narrow)
+            overviewControls(narrow: narrow)
+            Divider()
             MetricStrip(model: model) { selection.showTrend($0) }
-            overviewControls
         } else if model.connectionFailed {
             ContentUnavailableView {
-                Label("保护服务未连接", systemImage: "bolt.slash")
+                Label("保护服务未连接", systemImage: "bolt.slash").foregroundStyle(.primary)
             } actions: {
-                Button("运行诊断…") { showDiagnostics = true }
+                Button("运行诊断…") { selection.showDiagnostics = true }
             }
             .frame(minHeight: 178)
         } else {
@@ -293,55 +349,20 @@ struct DetailWindow: View {
         }
     }
 
-    var overviewControls: some View {
-        HStack(alignment: .top, spacing: 12) {
-            LidModeCard(model: model, expanded: true)
-            ProtectionCard(model: model)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-private struct IdentityHeader<Trailing: View>: View {
-    let snapshot: RuntimeSnapshot
-    @ViewBuilder let trailing: Trailing
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "infinity")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Continuum").font(.system(.body, weight: .medium))
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(snapshot.needsAttention ? Color.orange : snapshot.helperConnected ? Color.green : Color.secondary)
-                        .frame(width: 6, height: 6)
-                    Text(snapshot.statusText).lineLimit(1)
+    func overviewControls(narrow: Bool) -> some View {
+        let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) :
+                              AnyLayout(HStackLayout(alignment: .top, spacing: 22))
+        return layout {
+            if model.snapshot.sessionPolicy != nil {
+                ControlSection(title: model.snapshot.keepAwakeEnabled ? "当前任务" : "运行设置", symbol: "timer") {
+                    SessionOptions(model: model, editing: $editingDuration)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Divider()
             }
-            Spacer()
-            trailing
+            ProtectionOptions(model: model)
         }
-    }
-}
-
-struct Panel<Content: View>: View {
-    var inset: CGFloat = 14
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(inset)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 15))
-            .overlay {
-                RoundedRectangle(cornerRadius: 15).stroke(Color(nsColor: .separatorColor).opacity(0.65))
-            }
+        .padding(.horizontal, 6)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -424,7 +445,7 @@ private struct ThermalSlider: View {
             .disabled(!model.canConfigure)
             .accessibilityLabel("温度保护阈值")
             .accessibilityValue(localized("%ld 摄氏度", Int(value)))
-            Text("\(Int(value))°C").monospacedDigit()
+            Text("\(Int(value))°C").monospacedDigit().foregroundStyle(Ink.detail)
         }
         .modifier(ConfirmLimitChange(model: model, change: $confirm))
         .onChange(of: model.commandPending) { _, pending in
@@ -434,121 +455,25 @@ private struct ThermalSlider: View {
     }
 }
 
-private struct ProtectionCard: View {
+private struct ProtectionOptions: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        Panel {
-            Label("自动恢复休眠", systemImage: "shield.lefthalf.filled")
-                .font(.system(.body, weight: .medium)).frame(height: 24)
-            Divider()
-            HStack(spacing: 14) {
-                Text("温度达到").foregroundStyle(.secondary)
+        ControlSection(title: "自动恢复休眠", symbol: "shield.lefthalf.filled") {
+            HStack(spacing: 16) {
+                Text("温度达到")
                 ThermalSlider(model: model)
             }
-            .frame(height: 24)
-            HStack {
-                Text("电量低于").foregroundStyle(.secondary)
-                Spacer()
+            .frame(minHeight: 28)
+            SettingRow(title: "电量低于") {
                 if model.snapshot.batteryReserve != nil {
                     BatteryReservePicker(model: model)
                 } else {
                     Text("\(model.snapshot.batteryLimit)%").monospacedDigit()
                 }
             }
-            .frame(height: 24)
-            HStack {
-                Text("电量或温度缺失").foregroundStyle(.secondary)
-                Spacer()
+            SettingRow(title: "电量或温度缺失") {
                 Text(localized("%ld 秒", Int(SafetyController.staleInterval))).monospacedDigit()
-            }
-            .frame(height: 24)
-        }
-    }
-}
-
-private struct LidModeCard: View {
-    @ObservedObject var model: AppModel
-    var expanded = false
-    @State private var editingDuration = false
-
-    var body: some View {
-        let snapshot = model.snapshot
-        Panel {
-            HStack {
-                Label("合盖模式", systemImage: "laptopcomputer")
-                    .font(.system(.body, weight: .medium))
-                Spacer()
-                if let message = model.startBlocker, snapshot.safetyReason == nil {
-                    Text(message).font(.callout).foregroundStyle(.orange)
-                }
-                Toggle("合盖模式", isOn: Binding(
-                    get: { model.snapshot.keepAwakeEnabled }, set: { model.setKeepAwake($0) }
-                ))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .disabled(!model.canToggleSession || (editingDuration && !snapshot.keepAwakeEnabled))
-            }
-            .frame(height: 24)
-            if let policy = snapshot.sessionPolicy {
-                if expanded { Divider() }
-                if snapshot.keepAwakeEnabled {
-                    HStack {
-                        Label(snapshot.timeLabel, systemImage: "timer").monospacedDigit()
-                        Spacer()
-                        if snapshot.canExtendSession == true {
-                            Button("延长 30 分钟", action: model.extendSession)
-                                .disabled(!model.canConfigure)
-                        } else if snapshot.remainingSeconds == nil, let elapsed = snapshot.elapsedSeconds {
-                            Text(localized("已运行 %@", durationLabel(seconds: elapsed))).monospacedDigit()
-                        }
-                    }
-                    .frame(height: 24)
-                    HStack {
-                        Label(localized(policy.requiresAC ? "断开电源时结束" : "允许使用电池"), systemImage: "powerplug")
-                        Spacer()
-                        if let seconds = snapshot.remainingSeconds, seconds > 0 {
-                            let end = Date.now.addingTimeInterval(Double(seconds))
-                            Text(localized("%@ 结束", end.formatted(.dateTime.hour().minute())))
-                                .monospacedDigit()
-                        }
-                    }
-                    .foregroundStyle(.secondary)
-                    .frame(height: 24)
-                } else {
-                    Group {
-                        DurationPicker(model: model, duration: policy.duration, editing: $editingDuration)
-                            .onDisappear { editingDuration = false }
-                        HStack {
-                            Text("仅接电时运行")
-                            Spacer()
-                            Toggle("仅接电时运行", isOn: Binding(
-                                get: { policy.requiresAC }, set: { model.setRequiresAC($0) }
-                            ))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                        }
-                        .frame(height: 24)
-                    }
-                    .disabled(!model.canConfigure || snapshot.sleepRecoveryPending == true)
-                }
-                if expanded {
-                    HStack {
-                        if policy.duration == .unlimited {
-                            Text("重启后恢复")
-                            Spacer()
-                            Toggle("重启后恢复", isOn: Binding(
-                                get: { model.snapshot.restoreAfterReboot }, set: { model.setRestoreAfterReboot($0) }
-                            ))
-                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                            .disabled(!model.canConfigure)
-                        } else {
-                            Text("重启后").foregroundStyle(.secondary)
-                            Spacer()
-                            Text("结束任务")
-                        }
-                    }
-                    .frame(height: 24)
-                }
             }
         }
     }

@@ -35,9 +35,10 @@ The interface, diagnostics and notifications follow the macOS language preferenc
 
 <p align="center">
   <img src="Assets/Overview-en.png" width="760" alt="Continuum overview with a timed session and automatic sleep limits">
-  <br><em>A timed session with simulated readings</em>
+  <br><em>Overview on the main branch with simulated readings</em>
 </p>
 
+- In the development build, use `⌘1`, `⌘2`, and `⌘3` for **Overview**, **Trends**, and **History**. Click a reading in the overview or menu bar popover to open its chart. Click the chart to pin a reading, step through samples with `←` and `→`, and press `Esc` to return to the latest reading.
 - Set the duration before starting Keep Awake in the overview or menu bar. The default is unlimited. Pick a preset or enter 1–480 minutes. Extend a running timer by 30 minutes at a time, up to 8 hours total. Extensions apply to that session only.
 - For a one-off timer, right-click the menu bar icon or use **Quick timer** in the popover. Choose 15 or 30 minutes, or 1 or 2 hours. This keeps the saved duration and uses the same AC and safety rules.
 - When a session is active, choose **Stop and Quit** or **Quit App Only** from the quit dialog (also available with `⌘Q`). The first waits for sleep verification. The second leaves the session and protection running without notifications.
@@ -49,7 +50,7 @@ The interface, diagnostics and notifications follow the macOS language preferenc
 
 The helper checks active sessions roughly every three seconds. When only the menu bar is visible and no session or warning is active, the app refreshes every six seconds. Showing a live temperature keeps three-second updates. When the app quits with no running session or pending recovery, the helper stops periodic sampling. Timers survive closing just the UI and restarting the helper. They end when the Mac reboots. Stopping manually preserves an existing sleep prohibition unless another tool has already removed it. Expiration, AC-only stops and safety events allow normal sleep. If recovery fails, the helper retries and requires verification before accepting acknowledgment.
 
-Choose **Open Details → … → Diagnostics** to recheck the helper, system sleep setting and sensor availability. If sleep remains blocked after you stop Keep Awake, check other power utilities and select **Recheck**. **Copy Diagnostics** copies only versions and status to the clipboard. It does not upload the report.
+Choose **Open Details** and open **Diagnostics** from the toolbar (the **…** menu in 0.3.5) to recheck the helper, system sleep setting and sensor availability. If sleep remains blocked after you stop Keep Awake, check other power utilities and select **Recheck**. **Copy Diagnostics** copies only versions and status to the clipboard. It does not upload the report.
 
 ## Protection defaults
 

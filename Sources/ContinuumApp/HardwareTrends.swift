@@ -10,16 +10,13 @@ struct HardwareTrends: View {
     var height: CGFloat = 196
 
     var body: some View {
-        Panel {
-            HStack {
-                Picker("指标", selection: $metric) {
-                    ForEach(HardwareMetric.allCases, id: \.self) { metric in
-                        Text(metric.title).tag(metric)
-                    }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                ViewThatFits(in: .horizontal) {
+                    metricPicker.pickerStyle(.segmented).fixedSize()
+                    metricPicker.pickerStyle(.menu).fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                Spacer()
+                Spacer(minLength: 0)
                 Picker("时间范围", selection: $range) {
                     Text("近 15 分钟").tag(TrendRange.quarterHour)
                     Text("近 1 小时").tag(TrendRange.hour)
@@ -35,8 +32,19 @@ struct HardwareTrends: View {
                            threshold: threshold, height: height)
                     .id(metric.rawValue + String(range.rawValue))
             } else {
-                ContentUnavailableView(localized("暂无%@数据", metric.title), systemImage: "chart.xyaxis.line")
-                    .frame(maxWidth: .infinity, minHeight: height + 52)
+                ContentUnavailableView {
+                    Label(localized("暂无%@数据", metric.title), systemImage: "chart.xyaxis.line")
+                        .foregroundStyle(.primary)
+                }
+                .frame(maxWidth: .infinity, minHeight: height + 56)
+            }
+        }
+    }
+
+    private var metricPicker: some View {
+        Picker("指标", selection: $metric) {
+            ForEach(HardwareMetric.allCases, id: \.self) { metric in
+                Text(metric.title).tag(metric)
             }
         }
     }
@@ -68,12 +76,13 @@ private struct TrendDataControls: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button("导出 CSV…") {
+            Button("导出 CSV…", systemImage: "square.and.arrow.up") {
                 // Freeze the selected interval before presenting the system save panel.
                 guard let data = model.history.csv(in: range) else { return }
                 file = TrendFile(data: data)
                 exporting = true
             }
+            .labelStyle(.iconOnly)
             .help("导出此时段的温度、风扇转速和电量")
             .fileExporter(isPresented: $exporting, item: file, contentTypes: [.commaSeparatedText],
                           defaultFilename: "Continuum-\(range.rawValue / 60)min") { result in
@@ -98,13 +107,47 @@ private struct TrendDataControls: View {
     }
 }
 
-private struct TrendChart: View {
+/// Selection is tied to an actual timestamp, so polling can't move a pinned reading.
+enum TrendCursor: Equatable {
+    case live
+    case hovering(Date)
+    case pinned(Date)
+
+    var date: Date? {
+        switch self {
+        case .live: nil
+        case .hovering(let date), .pinned(let date): date
+        }
+    }
+
+    var isPinned: Bool {
+        if case .pinned = self { return true }
+        return false
+    }
+
+    mutating func preview(_ date: Date?) {
+        guard !isPinned, date != self.date else { return }
+        self = date.map(Self.hovering) ?? .live
+    }
+
+    mutating func select(_ date: Date?) {
+        guard let date, self != .pinned(date) else { self = .live; return }
+        self = .pinned(date)
+    }
+
+    mutating func move(in trend: Trend, forward: Bool) {
+        if let point = trend.adjacent(to: date, forward: forward) { self = .pinned(point.date) }
+    }
+}
+
+struct TrendChart: View {
     let trend: Trend
     let metric: HardwareMetric
     let connected: Bool
     let threshold: Double?
     let height: CGFloat
-    @State private var hover: Date?
+    @State var cursor = TrendCursor.live
+    @FocusState private var focused: Bool
 
     private var color: Color { metric.color }
 
@@ -120,8 +163,8 @@ private struct TrendChart: View {
     }
 
     var body: some View {
-        let selection = trend.point(near: hover)
-        HStack(spacing: 20) {
+        let selection = trend.point(at: cursor.date)
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 if let selection {
                     Text(selection.date, format: .dateTime.hour().minute().second())
@@ -129,25 +172,34 @@ private struct TrendChart: View {
                     Text(localized(connected ? "当前" : "最后采样"))
                 }
                 Text(metric.format(selection?.value ?? trend.current))
-                    .font(.system(.title2, design: .rounded, weight: .semibold))
+                    .font(.system(.title, design: .rounded, weight: .semibold))
                     .foregroundStyle(color)
             }
-            .frame(minWidth: 110, alignment: .leading)
+            .frame(minWidth: 112, alignment: .leading)
+            .accessibilityElement(children: .combine)
             statistic("最低", trend.low)
             statistic("平均", trend.average)
             statistic("最高", trend.high)
-            Spacer()
+            Spacer(minLength: 0)
+            if cursor.isPinned {
+                Button("返回实时", systemImage: "arrow.uturn.backward") { cursor = .live }
+                    .labelStyle(.iconOnly)
+                    .help("取消选中读数（Esc）")
+            }
             if let threshold {
-                HStack(spacing: 6) {
-                    Line().stroke(.orange, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
-                        .frame(width: 24, height: 2)
-                    Text(localized("保护阈值 %@", metric.format(threshold)))
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Line().stroke(Ink.caution, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                            .frame(width: 20, height: 2)
+                        Text("保护阈值")
+                    }
+                    Text(metric.format(threshold)).fontWeight(.medium).foregroundStyle(Ink.caution)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Ink.detail)
         .monospacedDigit()
         chart(selection: selection)
             .frame(height: height)
@@ -159,27 +211,71 @@ private struct TrendChart: View {
                     AxisGridLine()
                     if trend.dates.upperBound.timeIntervalSince(trend.dates.lowerBound) < 240 {
                         AxisValueLabel(format: .dateTime.hour().minute().second())
+                            .foregroundStyle(Ink.detail)
                     } else {
                         AxisValueLabel(format: .dateTime.hour().minute())
+                            .foregroundStyle(Ink.detail)
                     }
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 5))
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 5)) {
+                    AxisGridLine()
+                    AxisValueLabel().foregroundStyle(Ink.detail)
+                }
             }
             .chartOverlay { proxy in
                 GeometryReader { geometry in
                     Color.clear.contentShape(Rectangle())
                         .onContinuousHover { phase in
-                            guard case .active(let location) = phase, let anchor = proxy.plotFrame,
-                                  geometry[anchor].contains(location) else { hover = nil; return }
-                            let date = proxy.value(atX: location.x - geometry[anchor].minX, as: Date.self)
-                            let nearest = trend.point(near: date)?.date
-                            if nearest != hover { hover = nearest }
+                            guard !cursor.isPinned else { return }
+                            guard case .active(let location) = phase else { cursor.preview(nil); return }
+                            cursor.preview(reading(at: location, proxy: proxy, geometry: geometry))
                         }
+                        .onTapGesture { location in
+                            cursor.select(reading(at: location, proxy: proxy, geometry: geometry))
+                            if cursor.isPinned { focused = true }
+                        }
+                        // The first click may also bring this read-only chart to the front.
+                        .allowsWindowActivationEvents()
+                        .accessibilityHidden(true)
                 }
             }
+            .focusable()
+            .focused($focused)
+            .onKeyPress(.leftArrow) { cursor.move(in: trend, forward: false); return .handled }
+            .onKeyPress(.rightArrow) { cursor.move(in: trend, forward: true); return .handled }
+            .onKeyPress(.escape) {
+                guard cursor.isPinned else { return .ignored }
+                cursor = .live
+                return .handled
+            }
+            .onChange(of: trend.points.first?.date) { _, _ in
+                if cursor.date != nil, trend.point(at: cursor.date) == nil { cursor = .live }
+            }
             .accessibilityLabel(localized("%@变化", metric.title))
+            .accessibilityValue(readout(selection))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: cursor.move(in: trend, forward: true)
+                case .decrement: cursor.move(in: trend, forward: false)
+                @unknown default: break
+                }
+            }
+            .help("点按固定读数，按左右方向键逐点查看")
+    }
+
+    private func readout(_ selection: TrendPoint?) -> String {
+        guard let selection else {
+            return trend.current == nil ? localized("无读数") : metric.format(trend.current)
+        }
+        return selection.date.formatted(.dateTime.hour().minute().second()) + ", " + metric.format(selection.value)
+    }
+
+    private func reading(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) -> Date? {
+        guard let anchor = proxy.plotFrame, geometry[anchor].contains(location) else { return nil }
+        let date = proxy.value(atX: location.x - geometry[anchor].minX, as: Date.self)
+        return trend.point(near: date)?.date
     }
 
     private func statistic(_ label: String, _ value: Double) -> some View {
@@ -187,6 +283,7 @@ private struct TrendChart: View {
             Text(localized(label))
             Text(metric.format(value)).fontWeight(.medium).foregroundStyle(.primary)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func chart(selection: TrendPoint?) -> some View {
@@ -204,7 +301,7 @@ private struct TrendChart: View {
                 .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
             if let threshold {
                 RuleMark(y: .value("保护阈值", threshold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Ink.caution)
                     .lineStyle(StrokeStyle(lineWidth: 1.4, dash: [5, 3]))
             }
             if let selection {
