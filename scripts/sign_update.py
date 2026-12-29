@@ -13,10 +13,23 @@ NAMESPACE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 ACCOUNT = "com.edward.continuum.sparkle"
 
 
-def sign_feed(info, package, url, output, key_args, notes):
-    signer = [TOOLS / "sign_update", *key_args]
-    signature = subprocess.check_output([*signer, "-p", package], text=True).strip()
-    subprocess.run([*signer, "--verify", package, signature], check=True)
+def run_signer(key_args, *args, secret=None):
+    # sign_update can echo malformed input in diagnostics. Never log key material.
+    result = subprocess.run(
+        [TOOLS / "sign_update", *key_args, *args],
+        check=False,
+        input=secret,
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise SystemExit("Sparkle signature operation failed. Check the key and file.")
+    return result.stdout.strip()
+
+
+def sign_feed(info, package, url, output, key_args, notes, *, secret=None):
+    signature = run_signer(key_args, "-p", package, secret=secret)
+    run_signer(key_args, "--verify", package, signature, secret=secret)
     rss = ET.Element("rss", version="2.0", attrib={"xmlns:sparkle": NAMESPACE})
     channel = ET.SubElement(rss, "channel")
     ET.SubElement(channel, "title").text = "Continuum"
@@ -42,9 +55,21 @@ def sign_feed(info, package, url, output, key_args, notes):
         },
     )
     ET.ElementTree(rss).write(output, encoding="utf-8", xml_declaration=True)
-    subprocess.run([*signer, output], check=True)
-    subprocess.run([*signer, "--verify", output], check=True)
+    run_signer(key_args, output, secret=secret)
+    run_signer(key_args, "--verify", output, secret=secret)
     return signature
+
+
+def check_package(info, package):
+    with tempfile.TemporaryDirectory() as directory:
+        expanded = Path(directory) / "expanded"
+        subprocess.run(["pkgutil", "--expand-full", package, expanded], check=True)
+        payload = expanded / "ContinuumCore.pkg/Payload"
+        installed = payload / "Applications/Continuum.app/Contents/Info.plist"
+        if plistlib.loads(installed.read_bytes()) != info:
+            raise SystemExit(
+                "The packaged app metadata differs from packaging/Info.plist"
+            )
 
 
 if __name__ == "__main__":
@@ -63,15 +88,7 @@ if __name__ == "__main__":
         )
     subprocess.run(["xcrun", "stapler", "validate", package], check=True)
     subprocess.run(["spctl", "--assess", "--type", "install", package], check=True)
-    with tempfile.TemporaryDirectory() as directory:
-        expanded = Path(directory) / "expanded"
-        subprocess.run(["pkgutil", "--expand-full", package, expanded], check=True)
-        payload = expanded / "ContinuumCore.pkg/Payload"
-        installed = payload / "Applications/Continuum.app/Contents/Info.plist"
-        if plistlib.loads(installed.read_bytes()) != info:
-            raise SystemExit(
-                "The packaged app metadata differs from packaging/Info.plist"
-            )
+    check_package(info, package)
     key_args = ["--account", ACCOUNT]
     public_key = subprocess.check_output(
         [TOOLS / "generate_keys", *key_args, "-p"], text=True

@@ -3,6 +3,10 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      sparkle:
+        description: 同时发布未公证 PKG 并更新 Sparkle 清单
+        type: boolean
+        default: true
       dry_run:
         description: 只构建和验证，不发布
         type: boolean
@@ -26,10 +30,10 @@ jobs:
           fetch-depth: 0
       - name: Build, verify the DMG and test Sparkle
         run: make github-dmg
-      - name: Preview release notes
-        run: cat build/github/notes.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Publish and verify public downloads
-        if: ${{ !inputs.dry_run }}
+      - name: Verify signing or publish and verify downloads
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B scripts/github_release.py --publish
+          GH_TOKEN: ${{ !inputs.dry_run && github.token || '' }}
+          SPARKLE_PRIVATE_KEY: ${{ inputs.sparkle && secrets.SPARKLE_PRIVATE_KEY || '' }}
+        run: |
+          python3 -B scripts/github_release.py ${{ inputs.sparkle && '--sparkle' || '' }} ${{ !inputs.dry_run && '--publish' || '' }}
+          cat build/github/notes.md >> "$GITHUB_STEP_SUMMARY"

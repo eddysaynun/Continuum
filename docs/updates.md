@@ -4,7 +4,7 @@
 
 「打开详情 → … → 检查更新」立即查询更新。手动检查时，用户确认后才开始下载。「自动更新」默认关闭。开启后，[Sparkle 2](https://sparkle-project.org/documentation/customization/) 在应用运行期间约每 24 小时检查一次，在后台下载符合条件的完整 PKG，然后提示用户授权安装。安装后台服务需要管理员授权，无法静默完成。关闭开关会停用后续自动检查和下载。旧版仅授权检查的用户需要重新开启。此前未内置 Sparkle 的版本需要先手动升级一次。
 
-应用从 GitHub 读取 [appcast.xml](../updates/appcast.xml)。清单初始为空，工具不会自动推送。应用要求清单签名、应用标识匹配和更新包签名，签名验证失败不会随时间放宽。普通用户进程负责更新，特权服务不接受网络地址、安装路径或任意命令。
+应用从 GitHub 读取 [appcast.xml](../updates/appcast.xml)。只有开启 Sparkle 发布的版本才会写入清单。应用要求清单签名、应用标识匹配和更新包签名，签名验证失败不会随时间放宽。普通用户进程负责更新，特权服务不接受网络地址、安装路径或任意命令。
 
 应用和服务需要一起更新，因此只接受 [PKG 更新](https://sparkle-project.org/documentation/package-updates/)。盒盖模式已开启时会中止本次更新，关闭后可手动重试。若下载开始后才开启盒盖模式，应用会在 Sparkle 请求延迟重启决策时等待，收到盒盖模式已关闭的服务快照后继续。更新前请保持屏幕打开。安装器在停止旧服务前确认正常休眠，保留用户设置并检查新服务是否已注册。更新失败时请保持屏幕打开，使用可信的完整安装包恢复。当前没有自动回滚。
 
@@ -16,7 +16,7 @@
 
 ## 维护签名密钥
 
-正式更新使用本机登录钥匙串中的 Sparkle 账户 `com.edward.continuum.sparkle`。公钥保存在 [Info.plist](../packaging/Info.plist) 的 `SUPublicEDKey`。运行以下命令只显示已有公钥。
+本机签名使用登录钥匙串中的 Sparkle 账户 `com.edward.continuum.sparkle`。公钥保存在 [Info.plist](../packaging/Info.plist) 的 `SUPublicEDKey`。运行以下命令只显示已有公钥。
 
 ```sh
 .build/artifacts/sparkle/Sparkle/bin/generate_keys --account com.edward.continuum.sparkle -p
@@ -26,12 +26,17 @@
 
 ## GitHub Release 流水线
 
-未公证版仅提供手动下载，不会改写 Sparkle 更新清单或使用正式签名密钥。
+1. 在 `packaging/Info.plist` 递增版本号和构建号，写好 `docs/releases/<版本号>.md` 的中英文变更说明，更新两份 README 的版本和下载链接，提交到 `main`。Sparkle 比较的是构建号。0.3.4 的本机实测已使用构建 13，下一次公开构建请使用 14 或更大值。
+2. 打开 [Actions → Release](https://github.com/eddysaynun/Continuum/actions/workflows/release.yml)，选择 `main`。普通推送只运行 CI。
+3. 保持 `sparkle` 勾选，点击 **Run workflow**，发布 DMG、校验文件和完整 PKG，并更新签名清单。取消勾选只发布 DMG 和校验文件。勾选 `dry_run` 时不创建 Release、标签或清单提交，开启 Sparkle 时会验证现有清单并用随机数据测试签名。
 
-1. 在 `packaging/Info.plist` 递增版本号和构建号，写好 `docs/releases/<版本号>.md` 的中英文变更说明，更新两份 README 的版本和下载链接，提交到 `main`。
-2. 打开 [Actions → Release](https://github.com/eddysaynun/Continuum/actions/workflows/release.yml)，选择 `main`，点击 **Run workflow**。勾选 `dry_run` 只构建、验证并预览发布说明。普通推送只运行 CI。
-3. 流水线执行 `make github-dmg`，运行安全自检、构建应用和服务、核对签名与内容、挂载映像比对 PKG、测试 Sparkle，生成 SHA-256 和含安装风险提示的发布说明。可用相同命令在本地预演，输出位于 `build/github/`。
-4. 发布步骤核对主分支、标签和草稿，上传 DMG 和校验文件，核对草稿的提交、正文及附件摘要，然后公开发布并回下载逐字节比对。不会覆盖同名草稿或标签。失败时先查看 GitHub 上的状态，若已发布应先核对公开下载，避免重复发版。
+云端签名使用仓库的 Actions Secret `SPARKLE_PRIVATE_KEY`，内容为 Sparkle 导出格式的单行 Base64 私钥。仅选中 Sparkle 的签名步骤读取它，由标准输入传给签名工具。维护者应限制工作流和主分支的写权限。保留本机钥匙串和独立的加密备份。
+
+本机运行 `make github-dmg` 可预演构建、安装包比对、自动下载及发布顺序测试。执行 `python3 -B scripts/github_release.py --sparkle` 可额外验证钥匙串签名。需要从本机**真正发布**时，在与远端同步的干净工作区执行 `make publish-sparkle`，需要有写权限的 GitHub CLI 登录。
+
+发布前检查现有清单签名、应用标识、公钥、构建号和包内版本。先签名，再上传草稿并核对摘要。公开后回下载全部附件，逐字节验证成功才提交 `updates/appcast.xml`，并核对远端提交中的原始字节。若 Release 已发布但推送清单失败，先核对远端标签、附件和清单状态，避免覆盖或重建同名包。清单缓存可能延迟刷新。
+
+此流程发布的 PKG 仍未经 Apple 公证。在本机 macOS 27.2.1 上，已安装的 0.3.3（12）通过回环更新源自动下载 0.3.4（13），验签、用户授权、安装、重启和保护服务重连均通过。其他 macOS 版本和受管理设备的安全策略可能不同。
 
 ## 公证版与 Sparkle 发布检查
 

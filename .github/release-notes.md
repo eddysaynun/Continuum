@@ -14,7 +14,7 @@
 3. 若 macOS 无法验证开发者，仅在确认来源可信且文件未被篡改后，按 [Apple 安全说明](https://support.apple.com/zh-cn/102445) 在“系统设置 → 隐私与安全性”中为这个安装包选择“仍要打开”。请勿关闭 Gatekeeper。若校验失败、文件损坏或系统提示恶意软件，请停止安装。
 4. 从“应用程序”打开 Continuum，确认主窗口显示“已就绪”且传感器读数正常。使用盒盖模式时请保持通风。
 
-本版仅供手动下载安装，未推送到 Sparkle。[中文安装与恢复说明](https://github.com/eddysaynun/Continuum/blob/v{{version}}/README.zh-CN.md#安装)
+{{channel_zh}}[中文安装与恢复说明](https://github.com/eddysaynun/Continuum/blob/v{{version}}/README.zh-CN.md#安装)
 
 ## Verify the download / 校验下载
 
@@ -29,4 +29,4 @@ shasum -a 256 -c Continuum-{{version}}-arm64.dmg.sha256
 3. If macOS cannot verify the developer, follow [Apple’s guidance](https://support.apple.com/en-us/102445) to use **System Settings → Privacy & Security → Open Anyway** only if you are sure the installer is trustworthy and intact. Keep Gatekeeper enabled. Stop on a checksum mismatch or a malware or damage warning.
 4. Open Continuum from Applications. Check for “已就绪” (Ready) and valid sensor readings. Keep your Mac ventilated when using Keep Awake.
 
-This release is a manual download only. It is not in the Sparkle feed. [Installation and recovery guide](https://github.com/eddysaynun/Continuum/blob/v{{version}}/README.md#install)
+{{channel_en}} [Installation and recovery guide](https://github.com/eddysaynun/Continuum/blob/v{{version}}/README.md#install)

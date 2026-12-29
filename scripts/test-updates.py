@@ -84,7 +84,13 @@ def test(work, server, github):
         NSAppTransportSecurity={"NSAllowsLocalNetworking": True},
     )
     sig = sign_feed(
-        info, package, url + "/Continuum.pkg", feed, key_args, "Local smoke test"
+        info,
+        package,
+        url + "/Continuum.pkg",
+        feed,
+        ["-f", "-"] if github else key_args,
+        "Local smoke test",
+        secret=key.read_text() if github else None,
     )
     signed = feed.read_bytes()
     cache = Path.home() / "Library/Caches" / identifier
