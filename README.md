@@ -46,8 +46,8 @@ Safety recovery returns macOS to its normal sleep behavior without forcing an ac
 
 Continuum is designed to remain available from the macOS menu bar:
 
-- Closing the details window leaves the menu bar item running.
-- **Launch at login** starts the menu bar application for the current user.
+- Opening Continuum shows the main window. Closing it leaves the menu bar item running. Open the app again to bring the window back.
+- **Launch at login** starts Continuum in the menu bar without opening the main window.
 - **Quit** removes the menu bar item, but the privileged helper continues enforcing an already-active safety policy.
 - **Restore Keep Awake after reboot** controls system behavior independently from launch at login and is disabled by default.
 
@@ -55,7 +55,17 @@ Continuum is designed to remain available from the macOS menu bar:
 
 Continuum runs on Apple Silicon MacBooks with macOS 15 or later. Hardware testing primarily uses an M5. Installation requires administrator approval to install `/Applications/Continuum.app` and register the system service that monitors power and temperature and manages sleep.
 
-**Only source installation is available today.** Until a notarized DMG appears on [GitHub Releases](https://github.com/eddysaynun/Continuum/releases), use the source instructions below.
+### Install from a DMG
+
+[Download Continuum 0.3.3 for Apple Silicon](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg) · [SHA-256 file](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg.sha256) · [Release notes](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.3)
+
+> [!WARNING]
+> The installer has no Developer ID signature or Apple notarization. It requires administrator approval to register a privileged service. A checksum verifies file consistency only. Proceed only if you trust the source and understand the risk.
+
+1. Download both files above. In the download directory, run `shasum -a 256 -c Continuum-0.3.3-arm64.dmg.sha256` and check for `OK`.
+2. Keep the lid open. Open the DMG, double-click the PKG, and authorize the macOS Installer. For upgrades, turn off Keep Awake first and leave the previous version installed.
+3. If macOS cannot verify the developer, confirm the source. Only if you trust the file and are sure it is intact, follow [Apple’s guidance](https://support.apple.com/en-us/102445) to select **System Settings → Privacy & Security → Open Anyway** for this installer. Keep Gatekeeper enabled. Stop if verification fails or macOS warns about malware or damage.
+4. Open Continuum from Applications. Check that the main window shows “已就绪” (Ready) and valid sensor readings before enabling Keep Awake. Press `⌘,` to open Settings.
 
 ### Install from source
 
@@ -72,23 +82,13 @@ make test
 make install
 ```
 
-Enter your administrator password when prompted. Continuum opens in the menu bar. Keep the clone for updates and removal. Running `make build` alone lets you preview the interface without installing the helper.
-
-### Install from a DMG once available
-
-1. Download `Continuum-<version>-arm64.dmg` and its matching `.dmg.sha256` file from the official release assets. No developer tools are required.
-2. In the download directory, run `shasum -a 256 -c Continuum-<version>-arm64.dmg.sha256`, replacing `<version>` with the actual version. Check for `OK`.
-3. Open the DMG, double-click the `.pkg`, and authorize the macOS Installer. Keep the lid open throughout installation.
-4. Open Continuum from Applications. Check for “已就绪” (Ready) and valid temperature and power readings in the menu bar before enabling Keep Awake.
-
-> [!WARNING]
-> A checksum only checks that your download matches the published file. Stop if verification fails or macOS reports an unidentified developer, malware, or a damaged package. Verify the source and signature. Leave Gatekeeper enabled. Files ending in `-local.dmg` are unnotarized local test builds. [Apple safety guidance](https://support.apple.com/en-us/102445)
+Enter your administrator password when prompted. Continuum opens its main window and adds a menu bar icon. Keep the clone for updates and removal. Running `make build` alone lets you preview the interface without installing the helper.
 
 ## Update the app and helper
 
 Choose **打开详情 → … → 检查更新** to check manually. Enable **每天自动检查更新** to let Sparkle check about every 24 hours while the app runs. This is off by default. **版本记录** shows the current version and opens GitHub Releases.
 
-After you confirm an update, Sparkle downloads the complete PKG. The feed and package require signatures. macOS still requires administrator authorization for installation. Keep Awake delays updates. The feed has no public installers yet. Earlier builds need one manual upgrade to a version with Sparkle.
+After you confirm an update, Sparkle downloads the complete PKG. The feed and package require signatures. macOS still requires administrator authorization for installation. Keep Awake delays updates. Version 0.3.3 is available for manual download on GitHub Releases only. It is absent from the Sparkle feed. Earlier builds need one manual upgrade to a version with Sparkle.
 
 Keep the lid open, turn off Keep Awake, and finish tasks that require uninterrupted operation. Updating restores normal sleep. **Skip uninstallation** to preserve your settings.
 
@@ -138,7 +138,7 @@ For a distribution build, configure the Developer ID Application and Developer I
 
 ## Project status
 
-Continuum is source-distributed software under active hardware validation. See the [update test and release guide](docs/updates.md). The current release does not include notarized downloads, sensor history, custom fan curves, Intel Mac validation, or App Store distribution.
+Continuum is available as source and an unnotarized DMG. Hardware validation is ongoing. See the [update test and release guide](docs/updates.md). The current release does not include notarized downloads, sensor history, custom fan curves, Intel Mac validation, or App Store distribution.
 
 Security issues should be reported according to [SECURITY.md](SECURITY.md). Contributions are described in [CONTRIBUTING.md](CONTRIBUTING.md).
 

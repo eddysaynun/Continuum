@@ -9,8 +9,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var isOpeningPopover = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApplication.shared.setActivationPolicy(.accessory)
         configureStatusItem()
+        if LoginItemManager.isLoginLaunch {
+            NSApp.setActivationPolicy(.accessory)
+        } else {
+            showDetails()
+        }
         if Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
             do {
                 try AppModel.shared.updates.start()

@@ -46,8 +46,8 @@ Continuum 是一款开源的原生 macOS 菜单栏应用，让 MacBook 在盒盖
 
 Continuum 可长期保留在 macOS 顶部菜单栏：
 
-- 关闭详情窗口不会退出菜单栏应用。
-- **Launch at login** 会为当前用户设置登录时启动。
+- 手动打开 Continuum 会显示主窗口。关闭窗口后，应用留在菜单栏，再次打开会显示主窗口。
+- 开启**登录时启动**后，登录 macOS 时只显示菜单栏图标。
 - 点击 **Quit** 会关闭菜单栏入口，但特权 helper 仍会继续执行已经生效的安全策略。
 - **Restore Keep Awake after reboot** 独立控制系统重启后的行为，默认关闭。
 
@@ -55,7 +55,17 @@ Continuum 可长期保留在 macOS 顶部菜单栏：
 
 适用于运行 macOS 15 或更高版本的 Apple Silicon MacBook，主要在 M5 上验证。安装需要管理员权限，用于将应用放到 `/Applications/Continuum.app`，并注册负责电量、温度和休眠保护的系统后台服务。
 
-**目前仅提供源码安装，尚未发布公证版 DMG。** [GitHub Releases](https://github.com/eddysaynun/Continuum/releases) 中没有正式安装包时，请按下面的源码步骤安装。
+### 从 DMG 安装
+
+[下载 Continuum 0.3.3（Apple Silicon）](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg) · [SHA-256 文件](https://github.com/eddysaynun/Continuum/releases/download/v0.3.3/Continuum-0.3.3-arm64.dmg.sha256) · [发布说明](https://github.com/eddysaynun/Continuum/releases/tag/v0.3.3)
+
+> [!WARNING]
+> 此版本的安装包没有 Developer ID 签名，未经 Apple 公证。安装会以管理员权限注册后台服务。校验和可检查下载文件是否一致，无法验证开发者身份。仅在信任来源并理解风险时继续。
+
+1. 下载上面的两个文件，在下载目录运行 `shasum -a 256 -c Continuum-0.3.3-arm64.dmg.sha256`，确认输出为 `OK`。
+2. 保持屏幕打开，双击 DMG 中的 PKG，按系统安装器提示授权。升级前先关闭盒盖模式，无需卸载。
+3. 如果 macOS 提示无法验证开发者，请先确认来源。确信文件可信且未被篡改时，可以按 [Apple 安全说明](https://support.apple.com/zh-cn/102445) 在“系统设置 → 隐私与安全性”中为该安装包选择“仍要打开”。请保留 Gatekeeper。校验失败、文件损坏或出现恶意软件警告时请停止安装。
+4. 从“应用程序”打开 Continuum。确认主窗口显示“已就绪”且传感器读数正常，再按需开启盒盖模式。按 `⌘,` 可打开设置。
 
 ### 从源码安装
 
@@ -72,23 +82,13 @@ make test
 make install
 ```
 
-按提示输入管理员密码。安装完成后，Continuum 会在菜单栏启动。请保留源码目录，以便后续更新或卸载。仅运行 `make build` 生成的应用可预览界面，无法独立安装后台服务。
-
-### 从 DMG 安装（正式包发布后）
-
-1. 在官方 Release 的 **Assets** 中下载同一版本的 `Continuum-<版本>-arm64.dmg` 和对应的 `.dmg.sha256` 文件。无需安装开发工具。
-2. 在下载目录运行 `shasum -a 256 -c Continuum-<版本>-arm64.dmg.sha256`，将 `<版本>` 换为实际版本号。确认输出为 `OK`。
-3. 打开 DMG，双击其中的 `.pkg`，按 macOS 安装器提示授权。安装期间保持屏幕打开。
-4. 从“应用程序”打开 Continuum。确认菜单栏显示“已就绪”且温度、电源读数正常，再按需开启盒盖模式。
-
-> [!WARNING]
-> 校验和只能检查文件是否与发布文件一致。遇到校验失败、无法验证开发者、恶意软件或文件损坏提示时，请停止安装，重新核对来源和签名。请勿关闭 Gatekeeper。以 `-local.dmg` 结尾的文件未经 Apple 公证，仅用于本地测试。[Apple 安全说明](https://support.apple.com/zh-cn/102445)
+按提示输入管理员密码。安装完成后，Continuum 会打开主窗口并显示菜单栏图标。请保留源码目录，以便后续更新或卸载。仅运行 `make build` 生成的应用可预览界面，无法独立安装后台服务。
 
 ## 更新应用和后台服务
 
 在菜单栏选择 **打开详情 → … → 检查更新**。也可以打开 **每天自动检查更新**（默认关闭），让 Sparkle 在应用运行时约每 24 小时检查一次。**版本记录** 会显示当前版本并打开 GitHub Releases。
 
-发现新版后，确认更新即可下载完整 PKG。Sparkle 验证更新清单和安装包签名，安装时仍需 macOS 管理员授权。启用盒盖模式时会暂缓更新。更新清单目前没有公开安装包。旧版用户需要先手动升级到内置 Sparkle 的版本。
+发现新版后，确认更新即可下载完整 PKG。Sparkle 验证更新清单和安装包签名，安装时仍需 macOS 管理员授权。启用盒盖模式时会暂缓更新。0.3.3 仅通过 GitHub Releases 提供手动下载，未推送至 Sparkle 更新清单。旧版用户需要先手动升级到内置 Sparkle 的版本。
 
 更新前请保持屏幕打开，关闭盒盖模式，等待依赖持续运行的任务完成。更新会恢复系统正常休眠。**无需先卸载**，卸载会删除设置。
 
@@ -138,7 +138,7 @@ make test-updates  # 隔离测试更新检查和下载，不执行系统安装
 
 ## 项目状态
 
-Continuum 当前以源码形式分发，并持续进行硬件验证。详见[更新测试与发布说明](docs/updates.md)。现阶段不包含已公证下载包、传感器历史、自定义风扇曲线、Intel Mac 验证或 App Store 分发。
+Continuum 提供源码和未公证的 DMG，硬件验证仍在进行。详见[更新测试与发布说明](docs/updates.md)。现阶段不包含已公证下载包、传感器历史、自定义风扇曲线、Intel Mac 验证或 App Store 分发。
 
 安全问题请按照 [SECURITY.md](SECURITY.md) 报告。贡献方式请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
 

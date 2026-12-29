@@ -2,6 +2,13 @@ import Foundation
 
 enum LoginItemManager {
     private static let label = "com.edward.continuum.agent"
+    private static let loginArgument = "--launch-at-login"
+
+    static var isLoginLaunch: Bool {
+        // Older LaunchAgents start the executable without an explicit argument.
+        CommandLine.arguments.contains(loginArgument) || ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == label
+    }
+
     private static var plistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/LaunchAgents/\(label).plist")
@@ -16,7 +23,7 @@ enum LoginItemManager {
             try FileManager.default.createDirectory(at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             let plist: [String: Any] = [
                 "Label": label,
-                "ProgramArguments": ["/Applications/Continuum.app/Contents/MacOS/Continuum"],
+                "ProgramArguments": ["/Applications/Continuum.app/Contents/MacOS/Continuum", loginArgument],
                 "RunAtLoad": true,
                 "ProcessType": "Interactive"
             ]

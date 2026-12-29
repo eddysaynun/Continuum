@@ -7,7 +7,32 @@ struct ContinuumApplication: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        Settings { EmptyView() }
+        Settings { ContinuumSettings(model: .shared) }
+    }
+}
+
+private struct ContinuumSettings: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            Section("常规") {
+                StartupOptions(model: model)
+                LabeledContent("温度保护阈值") {
+                    if model.snapshot.helperConnected {
+                        ThermalSlider(model: model, showsValue: true)
+                            .labelsHidden()
+                    } else {
+                        Text("保护服务未连接").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section("软件更新") {
+                UpdateOptions(updates: model.updates)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440, height: 340)
     }
 }
 
@@ -246,14 +271,20 @@ private struct ComponentTitle: View {
 
 private struct ThermalSlider: View {
     @ObservedObject var model: AppModel
+    var showsValue = false
     @State private var pendingLimit = 85.0
 
     var body: some View {
-        Slider(value: $pendingLimit, in: 75...90, step: 1) { editing in
-            if !editing { model.setThermalLimit(pendingLimit) }
+        HStack {
+            Slider(value: $pendingLimit, in: 75...90, step: 1) { editing in
+                if !editing { model.setThermalLimit(pendingLimit) }
+            }
+            .accessibilityLabel("温度保护阈值")
+            .accessibilityValue("\(Int(pendingLimit)) 摄氏度")
+            if showsValue {
+                Text("\(Int(pendingLimit))°C").monospacedDigit()
+            }
         }
-        .accessibilityLabel("温度保护阈值")
-        .accessibilityValue("\(Int(pendingLimit)) 摄氏度")
         .onAppear { pendingLimit = model.snapshot.thermalLimit }
         .onChange(of: model.snapshot.thermalLimit) { _, value in pendingLimit = value }
     }
@@ -421,7 +452,20 @@ private struct PolicyRow: View {
     }
 }
 
-private struct UpdateMenu: View {
+private struct StartupOptions: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Toggle("登录时启动", isOn: Binding(get: { model.launchAtLogin }, set: model.setLaunchAtLogin))
+        Toggle("重启后恢复盒盖模式", isOn: Binding(
+            get: { model.snapshot.restoreAfterReboot },
+            set: model.setRestoreAfterReboot
+        ))
+        .disabled(!model.snapshot.helperConnected)
+    }
+}
+
+private struct UpdateOptions: View {
     @ObservedObject var updates: UpdateController
 
     var body: some View {
@@ -447,19 +491,9 @@ private struct StartupMenu: View {
 
     var body: some View {
         Menu {
-            Toggle(
-                "登录时启动",
-                isOn: Binding(get: { model.launchAtLogin }, set: model.setLaunchAtLogin)
-            )
-            Toggle(
-                "重启后恢复盒盖模式",
-                isOn: Binding(
-                    get: { model.snapshot.restoreAfterReboot },
-                    set: model.setRestoreAfterReboot
-                )
-            )
+            StartupOptions(model: model)
             Divider()
-            UpdateMenu(updates: model.updates)
+            UpdateOptions(updates: model.updates)
             Divider()
             Button("退出 Continuum") { NSApplication.shared.terminate(nil) }
         } label: {
