@@ -1,20 +1,18 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
---><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Continuum</title><sparkle:bundleIdentifier>com.edward.continuum</sparkle:bundleIdentifier><item><title>Continuum 0.3.5</title><sparkle:version>15</sparkle:version><sparkle:shortVersionString>0.3.5</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><description sparkle:format="plain-text">本次更新
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Continuum</title><sparkle:bundleIdentifier>com.edward.continuum</sparkle:bundleIdentifier><item><title>Continuum 0.3.6</title><sparkle:version>16</sparkle:version><sparkle:shortVersionString>0.3.6</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><description sparkle:format="plain-text">本次更新
 
-- 修复保护服务暂时无法连接时应用可能意外退出的问题。
-- 点击菜单栏弹窗外部或切换到其他应用时，弹窗会自动收起。
-- 修复概览页设置项超出边框、运行诊断读数与底部按钮重叠的问题。
-- “记录”和“趋势”页面没有数据时，提示会居中显示。
-- “版本记录”只显示版本号，构建号仍可在“运行诊断”中查看。
+- 重新设计了概览和菜单栏弹窗。剩余时间、结束时间和合盖开关现在放在一起。
+- 点按温度、风扇转速或电量可直接查看趋势。点按图表固定读数，用左右方向键逐点查看，按 Esc 返回实时读数。
+- 按 ⌘1、⌘2、⌘3 切换概览、趋势和记录。运行记录按日期分组，可从工具栏直接打开“运行诊断”。
+- 缩小窗口时，运行设置和保护条件自动改为上下排列。改善了深色模式和高对比度下的读数显示。
 
 What changed
 
-- Fixed a crash when the app could not connect to the helper.
-- The menu bar popover now closes when you click outside it or switch apps.
-- Fixed settings overflowing their panels in Overview and sensor readings overlapping the footer in Diagnostics.
-- Centered the empty states in History and Trends.
-- The release notes link now shows just the version number. The build number is still available in Diagnostics.</description><enclosure url="https://github.com/eddysaynun/Continuum/releases/download/v0.3.5/Continuum-0.3.5-arm64.pkg" length="1867880" type="application/octet-stream" sparkle:installationType="package" sparkle:edSignature="g4MbQv13CQXCoDLdpKMSSMCsoaIz+8ak30YVaZIn2kR6ql3NO7ehzaTxbJ6FvI/d69xgcg8AbhfGW0sShqzGCg=="></enclosure></item></channel></rss><!-- sparkle-signatures:
-edSignature: 2P1lJ1dQnjd0/qH7oiU3Rbwnp0/SxE++NCNh8JfFTWgDl45mrZgp8jYPopiKElPNYBFGWFeBXQAH2oKN2KU6Cw==
-length: 1942
+- The redesigned Overview and menu bar popover show the time remaining and end time next to the Keep Awake switch.
+- Click a temperature, fan speed or battery reading to open its chart. Click the chart to pin a reading, use the left and right arrow keys to step through samples, and press Esc to return to live data.
+- Use ⌘1, ⌘2 and ⌘3 for Overview, Trends and History. History now groups events by date, and Diagnostics opens directly from the toolbar.
+- Session settings and protection limits stack vertically in narrow windows. Readings are easier to see in Dark Mode and with Increase Contrast enabled.</description><enclosure url="https://github.com/eddysaynun/Continuum/releases/download/v0.3.6/Continuum-0.3.6-arm64.pkg" length="1948329" type="application/octet-stream" sparkle:installationType="package" sparkle:edSignature="pvnQlNdnHWK6pAl4C/riyPAN4NEFbfJa8CRDXAlVKexH6jsnc8qncE5DpliB1Q68uTk7iWKjOW+MHQse1AptBA=="></enclosure></item></channel></rss><!-- sparkle-signatures:
+edSignature: jA+QpOgET8NR7m2qW9k/Vwlt2rxIDXwxCRAUYVTKVONosYlzSsmqknLTyHL/f0Ksh5JjTyNmJp5w2p8r7SgrCQ==
+length: 2248
 -->
